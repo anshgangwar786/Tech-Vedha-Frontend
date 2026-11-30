@@ -20,14 +20,29 @@ export function pageMetadata(page: {
   keywords?: string[];
   /** Use the title as-is, without the site-wide "%s | Tech Vedha" template. */
   absoluteTitle?: boolean;
+  /** Live site details (getSite().SITE); the bundled ones when omitted. */
+  site?: Pick<SiteInfo, "name" | "locale">;
+  /** False for routes with their own opengraph-image file (an explicit image would replace it). */
+  defaultImage?: boolean;
 }): Metadata {
-  const { title, description, path, keywords } = page;
+  const { title, description, path, keywords, site = SITE, defaultImage = true } = page;
   return {
     title: page.absoluteTitle ? { absolute: title } : title,
     description,
     keywords,
     alternates: { canonical: path },
-    openGraph: { type: "website", url: path, title, description },
+    // A page's openGraph replaces the layout's whole object (no deep merge), so
+    // siteName, locale and the default share image (app/opengraph-image.tsx)
+    // are repeated here.
+    openGraph: {
+      type: "website",
+      url: path,
+      title,
+      description,
+      siteName: site.name,
+      locale: site.locale,
+      ...(defaultImage && { images: ["/opengraph-image"] }),
+    },
     twitter: { card: "summary_large_image", title, description },
   };
 }

@@ -12,7 +12,7 @@ import WhyUs from "@/components/service/WhyUs";
 import Faq from "@/components/ui/Faq";
 import JsonLd from "@/components/ui/JsonLd";
 import { breadcrumbJsonLd, faqJsonLd, pageMetadata, serviceJsonLd, type Crumb } from "@/lib/seo";
-import { getServicePage, getServicePageSlugs } from "@/server/content";
+import { getServicePage, getServicePageSlugs, getSite } from "@/server/content";
 import { PageSeo } from "@/components/seo/SeoTags";
 
 type ServicePageProps = { params: Promise<{ slug: string }> };
@@ -33,7 +33,8 @@ export async function generateMetadata({ params }: ServicePageProps): Promise<Me
   const page = await getServicePage((await params).slug);
   if (!page) return {};
 
-  return pageMetadata({ ...page.seo, path: `/services/${page.service.slug}` });
+  const { SITE } = await getSite();
+  return pageMetadata({ ...page.seo, path: `/services/${page.service.slug}`, site: SITE, defaultImage: false });
 }
 
 export default async function ServicePage({ params }: ServicePageProps) {

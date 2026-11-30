@@ -11,13 +11,13 @@ import WhyTechVedha from "@/components/home/WhyTechVedha";
 import Faq from "@/components/ui/Faq";
 import JsonLd from "@/components/ui/JsonLd";
 import { faqJsonLd, pageMetadata } from "@/lib/seo";
-import { getHome } from "@/server/content";
+import { getHome, getSite } from "@/server/content";
 import { PageSeo } from "@/components/seo/SeoTags";
 
 /** Title, description and keywords from Homepage → SEO in the admin. */
 export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getHome();
-  return pageMetadata({ ...seo, path: "/", absoluteTitle: true });
+  const [{ seo }, { SITE }] = await Promise.all([getHome(), getSite()]);
+  return pageMetadata({ ...seo, path: "/", absoluteTitle: true, site: SITE });
 }
 
 /** Every section reads the homepage's own content (Homepage in the admin), top to bottom. */

@@ -13,12 +13,13 @@ import { PageSeo } from "@/components/seo/SeoTags";
 
 /** Everything on this page is its own content (Site & menus → Sitemap page). Page addresses are fixed. */
 export async function generateMetadata(): Promise<Metadata> {
-  const { SITEMAP_PAGE: copy } = await getSite();
+  const { SITEMAP_PAGE: copy, SITE } = await getSite();
   return pageMetadata({
     title: copy.seo.title,
     description: copy.seo.description,
     path: SITE_MAP_PAGE.path,
     absoluteTitle: true,
+    site: SITE,
   });
 }
 

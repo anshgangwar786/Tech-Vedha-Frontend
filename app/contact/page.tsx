@@ -11,8 +11,8 @@ import { PageSeo } from "@/components/seo/SeoTags";
 const PATH = "/contact";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getContact();
-  return pageMetadata({ ...seo, path: PATH, absoluteTitle: true });
+  const [{ seo }, { SITE }] = await Promise.all([getContact(), getSite()]);
+  return pageMetadata({ ...seo, path: PATH, absoluteTitle: true, site: SITE });
 }
 
 export default async function ContactPage() {

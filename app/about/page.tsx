@@ -9,14 +9,14 @@ import Contact from "@/components/home/Contact";
 import Faq from "@/components/ui/Faq";
 import JsonLd from "@/components/ui/JsonLd";
 import { aboutPageJsonLd, breadcrumbJsonLd, faqJsonLd, pageMetadata, type Crumb } from "@/lib/seo";
-import { getAbout } from "@/server/content";
+import { getAbout, getSite } from "@/server/content";
 import { PageSeo } from "@/components/seo/SeoTags";
 
 const PATH = "/about";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getAbout();
-  return pageMetadata({ ...seo, path: PATH, absoluteTitle: true });
+  const [{ seo }, { SITE }] = await Promise.all([getAbout(), getSite()]);
+  return pageMetadata({ ...seo, path: PATH, absoluteTitle: true, site: SITE });
 }
 
 /** Every section reads the About page's own content (admin: About Us), in page order. */
