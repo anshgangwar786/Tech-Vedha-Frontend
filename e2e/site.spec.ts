@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = ["/", "/about", "/contact", "/services", "/services/app-development", "/services/digital-marketing", "/site-map"];
@@ -46,6 +47,19 @@ test.describe("every page", () => {
       // Every image has an alt attribute (empty is fine for decorative ones).
       expect(await page.locator("img:not([alt])").count()).toBe(0);
       expect(problems).toEqual([]);
+    });
+
+    test(`${path} has no accessibility violations`, async ({ page }) => {
+      await page.goto(path, { waitUntil: "networkidle" });
+      // Reveal animations hold content at low opacity until scrolled into view: show it all first.
+      await page.evaluate(() => document.querySelectorAll(".reveal").forEach((el) => el.classList.add("is-inview")));
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      const summary = (rule: string) =>
+        violations.filter((v) => v.id === rule).flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
+      // Colour contrast is a design decision pending approval (AUDIT_REPORT.md): reported, not failed.
+      const contrast = summary("color-contrast");
+      if (contrast.length) test.info().annotations.push({ type: "color-contrast", description: contrast.join("\n") });
+      expect(violations.filter((v) => v.id !== "color-contrast").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     });
   }
 
