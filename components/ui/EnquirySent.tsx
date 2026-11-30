@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import ThemedImage from "@/components/ui/ThemedImage";
 import { Check } from "lucide-react";
 import ButtonLink from "@/components/ui/ButtonLink";
@@ -61,6 +61,9 @@ export default function EnquirySent({
   // content) counts as "no custom icon". Image addresses are checked on the server (server/content.ts).
   const customIcon = hasPicture(copy.icon) && !copy.icon.src.endsWith("success.svg") ? copy.icon : null;
   const ref = useRef<HTMLDialogElement>(null);
+  // Each page renders several of these dialogs (page form + pop-up form): ids must be unique.
+  const titleId = useId();
+  const bodyId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -72,8 +75,8 @@ export default function EnquirySent({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="enquiry-sent-title"
-      aria-describedby="enquiry-sent-body"
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -98,10 +101,10 @@ export default function EnquirySent({
             <Check strokeWidth={3} absoluteStrokeWidth className="size-8" />
           </span>
         )}
-        <h2 id="enquiry-sent-title" className="font-display text-[40px] leading-tight font-light text-fg">
+        <h2 id={titleId} className="font-display text-[40px] leading-tight font-light text-fg">
           {copy.title}
         </h2>
-        <p id="enquiry-sent-body" className="text-base leading-[1.55] text-fg-muted">
+        <p id={bodyId} className="text-base leading-[1.55] text-fg-muted">
           {copy.text}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
