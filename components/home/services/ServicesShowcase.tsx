@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -85,6 +86,30 @@ export default function ServicesShowcase({ scenes, items: SERVICES, exploreLabel
   const [activeIndex, setActiveIndex] = useState(0);
   const panelId = useId();
   const active = SERVICES[activeIndex];
+
+  // Links like /#service-cad (header, footer, About) open that card: on load,
+  // on hashchange, and on same-page link clicks (Next's router uses
+  // pushState there, which fires no hashchange).
+  useEffect(() => {
+    const openFromHash = (hash: string) => {
+      const id = decodeURIComponent(hash.replace(/^#/, ""));
+      const index = SERVICES.findIndex((item, i) => cardId(item, i) === id);
+      if (index !== -1) setActiveIndex(index);
+    };
+    const onHashChange = () => openFromHash(window.location.hash);
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href*='#service-']");
+      if (!(link instanceof HTMLAnchorElement)) return;
+      if (link.pathname === window.location.pathname) openFromHash(link.hash);
+    };
+    onHashChange();
+    window.addEventListener("hashchange", onHashChange);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("click", onClick);
+    };
+  }, [SERVICES]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = arrowTarget(event, activeIndex, SERVICES.length);
