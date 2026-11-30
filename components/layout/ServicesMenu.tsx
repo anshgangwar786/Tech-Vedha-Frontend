@@ -14,6 +14,7 @@ import {
   type HeaderCopy,
 } from "@/lib/site";
 import { cx } from "@/lib/cx";
+import { externalLinkProps } from "@/lib/utils";
 
 /** Desktop "Services" trigger with the mega menu (one column per service). */
 export default function ServicesMenu({
@@ -98,9 +99,9 @@ export default function ServicesMenu({
             <a href={EMAIL_URL} className="hover:underline">
               {SITE.email}
             </a>
-            <Link href={WHATSAPP_URL} onClick={close} className="hover:underline">
+            <a href={WHATSAPP_URL} onClick={close} className="hover:underline" {...externalLinkProps(WHATSAPP_URL)}>
               {HEADER.whatsappLabel}
-            </Link>
+            </a>
           </div>
         </div>
       </div>
