@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, LoaderCircle } from "lucide-react";
 import { sendEnquiry, type EnquiryResult } from "@/app/actions/enquiry";
 import { ENQUIRY_FORM_COPY, type EnquiryFormCopy } from "@/data/forms";
 import { SITE as BUNDLED_SITE } from "@/lib/site";
@@ -173,10 +173,16 @@ export default function EnquiryForm({
           <button
             type="submit"
             aria-disabled={sending}
-            className="mt-1 inline-flex h-[52px] items-center justify-center gap-2 rounded-full bg-primary text-base font-medium text-white transition hover:brightness-110 @md:col-span-2"
+            aria-busy={sending}
+            className="mt-1 inline-flex h-[52px] items-center justify-center gap-2 rounded-full bg-primary text-base font-medium text-white transition hover:brightness-110 aria-disabled:cursor-wait aria-disabled:opacity-70 @md:col-span-2"
           >
             {copy.submitLabel}
-            <ArrowRight aria-hidden className="size-4" />
+            {/* Sending can take a few seconds: show it's working. */}
+            {sending ? (
+              <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <ArrowRight aria-hidden className="size-4" />
+            )}
           </button>
         </div>
       </form>

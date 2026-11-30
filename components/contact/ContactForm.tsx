@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, LoaderCircle } from "lucide-react";
 import { Glyph, type ContactGlyphName } from "@/components/contact/icons";
 import { sendEnquiry, type EnquiryResult } from "@/app/actions/enquiry";
 import { CONTACT_FORM_COPY, type ContactFormCopy } from "@/data/forms";
@@ -256,7 +256,8 @@ export default function ContactForm({
 
   const sendOnWhatsApp = () => {
     const form = formRef.current;
-    if (!form) return;
+    // Not while the same enquiry is being sent to us (it would arrive twice).
+    if (!form || sending) return;
     const invalid = validateForm(form);
     if (Object.keys(invalid).length) {
       setStatus(copy.status.fixFields, true);
@@ -297,7 +298,6 @@ export default function ContactForm({
                   checked={selected.includes(name)}
                   onChange={(event) => toggle(name, event.target.checked)}
                   aria-controls={name === OTHER ? otherId : undefined}
-                  aria-expanded={name === OTHER ? otherOpen : undefined}
                   className="peer sr-only"
                 />
                 <span aria-hidden className={CHECKBOX}>
@@ -437,10 +437,15 @@ export default function ContactForm({
           <button
             type="submit"
             aria-disabled={sending}
-            className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-12px_var(--glow)] transition duration-200 hover:brightness-110"
+            aria-busy={sending}
+            className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-12px_var(--glow)] transition duration-200 hover:brightness-110 aria-disabled:cursor-wait aria-disabled:opacity-70"
           >
             {copy.submitLabel}
-            <Glyph name="arrow" className="size-4" />
+            {sending ? (
+              <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Glyph name="arrow" className="size-4" />
+            )}
           </button>
           <button
             type="button"
