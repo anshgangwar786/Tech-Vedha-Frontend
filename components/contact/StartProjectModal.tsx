@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import ContactForm from "@/components/contact/ContactForm";
 import type { ContactFormCopy } from "@/data/forms";
@@ -23,6 +24,16 @@ type StartProjectModalProps = {
 export default function StartProjectModal({ SITE, WHATSAPP_URL, copy }: StartProjectModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+
+  // The popup lives in the root layout, so a navigation (Back button, a link in
+  // the success message) would otherwise leave it open, and the page locked, on
+  // the next page.
+  const pathname = usePathname();
+  const [shownPath, setShownPath] = useState(pathname);
+  if (pathname !== shownPath) {
+    setShownPath(pathname);
+    setOpen(false);
+  }
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -56,7 +67,10 @@ export default function StartProjectModal({ SITE, WHATSAPP_URL, copy }: StartPro
       }}
       onClose={() => setOpen(false)}
       onClick={(event) => {
-        if (event.target === event.currentTarget) setOpen(false);
+        // Backdrop click, or any link inside (e.g. "Back to home" in the success message,
+        // which may already be the current page, so no navigation closes it).
+        const target = event.target as HTMLElement;
+        if (target === event.currentTarget || target.closest("a[href]")) setOpen(false);
       }}
       className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[760px] overflow-visible bg-transparent p-0 text-fg backdrop:bg-bg-deep/70 backdrop:backdrop-blur-sm open:animate-scene-in"
     >
