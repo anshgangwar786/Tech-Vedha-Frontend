@@ -297,7 +297,8 @@ export default function ContactForm({
                   value={name}
                   checked={selected.includes(name)}
                   onChange={(event) => toggle(name, event.target.checked)}
-                  aria-controls={name === OTHER ? otherId : undefined}
+                  // aria-expanded isn't valid on a checkbox; point at the field only while it exists.
+                  aria-controls={name === OTHER && otherOpen ? otherId : undefined}
                   className="peer sr-only"
                 />
                 <span aria-hidden className={CHECKBOX}>
