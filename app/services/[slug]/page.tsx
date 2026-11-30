@@ -50,6 +50,8 @@ export default async function ServicePage({ params }: ServicePageProps) {
     { label: breadcrumb.servicesLabel, href: breadcrumb.servicesHref || undefined },
     { label: breadcrumb.currentLabel },
   ].filter((crumb) => crumb.label.trim());
+  // Google ignores (and flags) FAQ entries without an answer, and an empty FAQPage.
+  const faqItems = page.faq.items.filter((item) => item.question.trim() && item.answer.trim());
   const structuredData = [
     serviceJsonLd({
       name: breadcrumb.currentLabel || page.seo.title,
@@ -58,7 +60,7 @@ export default async function ServicePage({ params }: ServicePageProps) {
       offers: page.coverage.items.map((item) => item.title),
     }),
     breadcrumbJsonLd(trail),
-    faqJsonLd(page.faq.items),
+    ...(faqItems.length ? [faqJsonLd(faqItems)] : []),
   ];
 
   return (

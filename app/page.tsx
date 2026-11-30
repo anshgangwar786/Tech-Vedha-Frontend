@@ -23,9 +23,11 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Every section reads the homepage's own content (Homepage in the admin), top to bottom. */
 export default async function HomePage() {
   const { faq, stories, contact } = await getHome();
+  const faqItems = faq.items.filter((item) => item.question.trim() && item.answer.trim());
   return (
     <>
-      <JsonLd data={[faqJsonLd(faq.items.filter((item) => item.question.trim()))]} />
+      {/* Only answered questions; no FAQPage at all when there are none. */}
+      <JsonLd data={faqItems.length ? [faqJsonLd(faqItems)] : []} />
       <PageSeo path={"/"} />
       <Hero />
       <Blueprint />
