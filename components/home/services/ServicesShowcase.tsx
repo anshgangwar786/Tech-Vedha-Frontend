@@ -287,7 +287,9 @@ export default function ServicesShowcase({ scenes, items: SERVICES, exploreLabel
                 <Link
                   href={service.href}
                   aria-label={`${exploreLabel} ${service.title}`}
-                  // The panel's "Explore …" button is the keyboard route; this one is for pointer users.
+                  // The panel's "Explore …" button is the keyboard and screen-reader route; this one is
+                  // for pointer users. Hidden from assistive tech: a tablist may only contain tabs.
+                  aria-hidden
                   tabIndex={-1}
                   onMouseEnter={() => setActiveIndex(index)}
                   className={cx(
