@@ -58,3 +58,7 @@ service-account*.json
 
 # Test coverage reports
 coverage/
+
+# Playwright
+/test-results/
+/playwright-report/
