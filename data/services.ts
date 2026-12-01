@@ -107,6 +107,15 @@ export function withAddedServices(builtIn: CatalogueService[], added: AddedServi
   return [...builtIn.map((service) => ({ ...service, page: LIVE_PAGES.has(service.id) })), ...extra];
 }
 
+/**
+ * The services the site may list publicly (structured data): every built-in service, and the added services whose
+ * page is published. A draft added service stays out even if it reached the site (the admin's public API already
+ * drops drafts; an editor's preview still sees them).
+ */
+export function publicServices(services: Service[]): Service[] {
+  return services.filter((service) => BUILT_IN_IDS.has(service.id) || service.page === true);
+}
+
 /** The bundled catalogue as the site routes it (fallback when the admin is unreachable). */
 export const SERVICES: Service[] = withAddedServices(SERVICE_CATALOGUE, []);
 

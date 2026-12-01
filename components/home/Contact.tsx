@@ -56,7 +56,7 @@ export default async function Contact({ content: contact }: { content: ContactSe
             ))}
           </ul>
         </div>
-        <EnquiryForm SITE={SITE} copy={contact.form} />
+        <EnquiryForm SITE={SITE} WHATSAPP_URL={WHATSAPP_URL} copy={contact.form} />
       </div>
     </section>
   );

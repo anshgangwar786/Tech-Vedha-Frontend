@@ -4,26 +4,25 @@
 // so the browser catches mistakes before sending and the admin rejects anything that slips past.
 
 import { VALIDATION_COPY, type ValidationCopy } from "@/data/forms";
+import { validatePhone } from "@/lib/phone";
+
+export { cleanPhoneInput } from "@/lib/phone";
 
 export type FieldErrors = Record<string, string>;
 
-// ── Mobile number ────────────────────────────────────────────────────────────
+// ── Phone number ─────────────────────────────────────────────────────────────
 
-/** Leaves only what a mobile number can contain while typing: digits, and "+", spaces, "-" for "+91 98765-43210". */
-export const cleanPhoneInput = (value: string) => value.replace(/[^\d+\s-]/g, "").slice(0, 16);
-
-/** Indian mobile: 10 digits starting with 5, 6, 7, 8 or 9. Returns the reason it's invalid, or null. */
-export function validateIndianMobile(input: string, m: ValidationCopy = VALIDATION_COPY): string | null {
-  const value = input.trim();
-  if (!value) return m.phoneRequired;
-  const compact = value.replace(/[\s\-().]/g, "");
-  if (!/^\+?\d+$/.test(compact)) return m.phoneCharacters;
-  let digits = compact.replace(/^\+/, "");
-  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
-  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
-  if (digits.length !== 10) return m.phoneLength;
-  if (!/^[5-9]/.test(digits)) return m.phoneStart;
-  return null;
+/**
+ * Phone in the chosen country's format (lib/phone.ts): `country` is the drop-down's ISO code, or "OTHER" for a number
+ * typed with its country code. Returns the reason it's invalid, or null. Messages missing from older saved copy fall
+ * back to the defaults.
+ */
+export function validatePhoneNumber(
+  input: string,
+  country: string | null | undefined,
+  m: ValidationCopy = VALIDATION_COPY,
+): string | null {
+  return validatePhone(input, country, { ...VALIDATION_COPY, ...m });
 }
 
 // ── Email ────────────────────────────────────────────────────────────────────
@@ -66,6 +65,8 @@ function validateText(input: string, label: string, max: number, m: ValidationCo
   if (!value) return fill(m.textRequired, { field: label });
   if (value.length < 2) return m.textTooShort;
   if (value.length > max) return fill(m.textTooLong, { max });
+  // "!!!" or "12345" is not a company or a city.
+  if (!/\p{L}/u.test(value)) return m.textLetters || VALIDATION_COPY.textLetters;
   return null;
 }
 
@@ -79,7 +80,7 @@ export function validateHomepageEnquiry(data: FormData, m: ValidationCopy = VALI
   const errors: FieldErrors = {};
   const checks: [string, string | null][] = [
     ["name", validateName(value("name"), m)],
-    ["phone", validateIndianMobile(value("phone"), m)],
+    ["phone", validatePhoneNumber(value("phone"), value("phoneCountry"), m)],
     ["email", validateEmail(value("email"), m)],
     ["message", value("message").trim().length > MESSAGE_MAX ? fill(m.textTooLong, { max: MESSAGE_MAX }) : null],
   ];
@@ -101,7 +102,7 @@ export function validateContactEnquiry(
     ["otherService", services.includes(otherLabel) ? validateText(value("otherService"), m.otherServiceName, 200, m) : null],
     ["name", validateName(value("name"), m)],
     ["company", validateText(value("company"), m.companyName, 150, m)],
-    ["phone", validateIndianMobile(value("phone"), m)],
+    ["phone", validatePhoneNumber(value("phone"), value("phoneCountry"), m)],
     ["email", validateEmail(value("email"), m)],
     ["city", validateText(value("city"), m.cityName, 150, m)],
     ["timeframe", value("timeframe").trim() ? null : m.timeframeRequired],

@@ -47,7 +47,7 @@ export const STORY_TEMPLATE: Story = {
   category: "",
 };
 
-/** Sample copy for review — replace with approved client stories, names and photos before launch. */
+/** Small line under the stories. Empty = hidden. */
 export const STORIES: Story[] = [
   {
     kind: "quote",
@@ -190,7 +190,7 @@ export const storiesSection = () =>
     filters: ["All", "Marketing", "Apps", "CAD", "Software"],
     a11y: { filtersLabel: "Filter stories by service" },
     showMore: "Show more stories",
-    note: "Sample copy for review — replace with approved client stories, names and photos before launch.",
+    note: "",
     items: STORIES,
   });
 

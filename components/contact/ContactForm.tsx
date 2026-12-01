@@ -3,15 +3,20 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleAlert, LoaderCircle } from "lucide-react";
 import { Glyph, type ContactGlyphName } from "@/components/contact/icons";
-import { sendEnquiry, type EnquiryResult } from "@/app/actions/enquiry";
-import { CONTACT_FORM_COPY, type ContactFormCopy } from "@/data/forms";
+import { sendEnquiry } from "@/app/actions/enquiry";
+import { settleEnquiry } from "@/lib/enquiryOutcome";
+import { CONTACT_FORM_COPY, FAILED_COPY, type ContactFormCopy } from "@/data/forms";
 import { SITE as BUNDLED_SITE, WHATSAPP_URL as BUNDLED_WHATSAPP_URL } from "@/lib/site";
+import { trackWhatsAppClick } from "@/lib/whatsappTracking";
 import { cx } from "@/lib/cx";
 import { mailtoHref } from "@/lib/utils";
 import EnquirySent, { useEnquirySent } from "@/components/ui/EnquirySent";
 import { Honeypot } from "@/components/ui/Honeypot";
 import { ErrorSlot, FieldError, INVALID_FIELD, useFieldErrors } from "@/components/ui/FieldError";
-import { cleanPhoneInput, focusFirstError, validateContactEnquiry } from "@/lib/formValidation";
+import { focusFirstError, validateContactEnquiry } from "@/lib/formValidation";
+import { normalizePhone } from "@/lib/phone";
+import PhoneInput from "@/components/ui/PhoneInput";
+import CharCount from "@/components/ui/CharCount";
 
 const LABEL = "text-[13px] font-medium text-fg";
 /** Service option: a 2-up tile on phones, a pill from `sm` up. */
@@ -22,6 +27,8 @@ const CHECKBOX =
 const FIELD =
   "w-full rounded-[14px] border border-line bg-surface pr-4 pl-[42px] text-base text-fg transition-colors sm:text-sm duration-200 placeholder:text-fg-subtle hover:border-brand/60 focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none " +
   INVALID_FIELD;
+/** FIELD without the room for an icon (the phone box has the country code in front instead). */
+const FIELD_PLAIN = FIELD.replace("pl-[42px]", "pl-4");
 
 /** Numbered group label for the single-column layout: splits the long form into three short parts. */
 function PhoneStep({ number, children, className }: { number: string; children: React.ReactNode; className?: string }) {
@@ -54,6 +61,9 @@ type FieldProps = {
   autoComplete?: string;
   defaultValue?: string;
   maxLength?: number;
+  /** Character limit shown as a counter instead of maxLength, so pasted text is never cut off silently. */
+  maxChars?: number;
+  id?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   onInput?: React.FormEventHandler<HTMLInputElement>;
   error?: string;
@@ -69,6 +79,8 @@ function Field({
   autoComplete,
   defaultValue,
   maxLength,
+  maxChars,
+  id,
   inputMode,
   onInput,
   error,
@@ -83,6 +95,7 @@ function Field({
       <span className="relative">
         <Glyph name={icon} className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-fg-subtle" />
         <input
+          id={id}
           name={name}
           type={type}
           required
@@ -97,8 +110,9 @@ function Field({
           className={cx(FIELD, "h-[50px]")}
         />
       </span>
-      <ErrorSlot className="-mt-1.5">
+      <ErrorSlot className="-mt-1.5 flex gap-3">
         <FieldError id={errorId} message={error} />
+        {maxChars && id && <CharCount targetId={id} max={maxChars} showFrom={Math.floor(maxChars * 0.8)} />}
       </ErrorSlot>
     </label>
   );
@@ -114,7 +128,7 @@ function readEnquiry(form: HTMLFormElement, OTHER: string, copy: ContactFormCopy
     services: picked.map((name) => (name === OTHER && other ? `${copy.summary.otherPrefix}: ${other}` : name)),
     name: value("name"),
     company: value("company"),
-    phone: value("phone").replace(/\s+/g, " "),
+    phone: normalizePhone(value("phone"), value("phoneCountry")) ?? value("phone").replace(/\s+/g, " "),
     email: value("email"),
     city: value("city"),
     timeframe: value("timeframe"),
@@ -175,31 +189,46 @@ type ContactFormProps = {
    * Each place keeps its own copy (admin: Contact → Enquiry form; Site & menus → "Start a project" pop-up).
    */
   copy?: ContactFormCopy;
+  /**
+   * Where this copy of the form sits. The "Start a project" pop-up reuses this form on every page, so it sends
+   * `origin=popup` and the admin files those leads as the pop-up's, not the Contact page's.
+   */
+  origin?: "contact" | "popup";
 };
 
 /**
- * Enquiry form. Sending saves the enquiry in Tech-Vedha-Admin (Leads) through a Server Action; if the admin can't be
- * reached it opens the visitor's email app (to SITE.email) with the details filled in instead. "Prefer WhatsApp?"
- * opens WhatsApp with the same details. Every field is checked first (lib/formValidation.ts), with the message
+ * Enquiry form. Sending saves the enquiry in Tech-Vedha-Admin (Leads) through a Server Action. "Enquiry sent" is shown
+ * ONLY when the action answers ok: true; any other outcome (offline, error, timeout, ok: false) shows an error, keeps
+ * the visitor's details, and offers email (details filled in, to SITE.email) and WhatsApp instead. "Prefer WhatsApp?"
+ * opens WhatsApp with the same details (and also saves the lead, marked "via WhatsApp"). Every field is checked first (lib/formValidation.ts), with the message
  * shown under the field.
  */
 export default function ContactForm({
   SITE = BUNDLED_SITE,
   WHATSAPP_URL = BUNDLED_WHATSAPP_URL,
   copy = CONTACT_FORM_COPY,
+  origin = "contact",
 }: ContactFormProps) {
   /** The "something else" option; its text box opens when it is ticked. */
   const otherLabel = copy.otherServiceLabel;
   const OTHER = useMemo(() => otherLabel.trim() || CONTACT_FORM_COPY.otherServiceLabel, [otherLabel]);
   const formRef = useRef<HTMLFormElement>(null);
+  /** WhatsApp message whose lead is already saved: the same details sent again don't make a duplicate lead. */
+  const savedOnWhatsApp = useRef("");
   /** Unique ids: the form can appear twice on a page (inline on /contact and in the "Start a project" popup). */
   const uid = useId();
   const titleId = `${uid}-enquiry-title`;
   const otherId = `${uid}-other-service`;
+  const nameId = `${uid}-name`;
+  const phoneId = `${uid}-phone`;
+  const messageId = `${uid}-message`;
   /** Form-level message, shown in place of the reassurance note so the form never changes height. */
   const [status, setStatusState] = useState({ text: "", error: false });
   const setStatus = (text: string, error = false) => setStatusState({ text, error });
   const [sending, setSending] = useState(false);
+  /** Set when the enquiry could not be saved: a mailto link with the visitor's details filled in. */
+  const [emailFallback, setEmailFallback] = useState("");
+  const failed = copy.failed ?? FAILED_COPY;
   const [selected, setSelected] = useState<string[]>([]);
   const otherOpen = selected.includes(OTHER);
   const messages = copy.validation;
@@ -209,6 +238,7 @@ export default function ContactForm({
     useCallback(() => {
       setSelected([]);
       setStatusState({ text: "", error: false });
+      setEmailFallback("");
       clear();
     }, [clear]),
   );
@@ -228,14 +258,16 @@ export default function ContactForm({
       return;
     }
     setSending(true);
+    setEmailFallback("");
     setStatus(copy.status.sending);
-    const result: EnquiryResult = await sendEnquiry("contact", new FormData(form)).catch(() => ({
-      ok: false,
-      message: "",
-      fallback: true,
-    }));
+    const data = new FormData(form);
+    // Tells the admin which form and which page the lead came from (Leads → Source / Page).
+    data.set("origin", origin);
+    data.set("page", window.location.pathname);
+    // Saved only on ok: true; offline, errors and timeouts come back as not saved (lib/enquiryOutcome.ts).
+    const result = await settleEnquiry(sendEnquiry("contact", data));
     setSending(false);
-    if (result.ok) {
+    if (result.ok === true) {
       setStatus(copy.status.sent);
       sent.show(form);
       return;
@@ -248,13 +280,13 @@ export default function ContactForm({
       setStatus(result.message || copy.status.error, true);
       return;
     }
+    // Not saved: keep the form as it is and offer other ways to reach us (the WhatsApp button is right above).
     const { service, body } = summarise(form, OTHER, copy);
-    window.location.href = mailtoHref(SITE.email, `${copy.summary.emailSubject} — ${service}`, body);
-    setStatus(copy.status.emailOpened);
-    sent.show(form);
+    setEmailFallback(mailtoHref(SITE.email, `${copy.summary.emailSubject} — ${service}`, body));
+    setStatus(failed.message, true);
   };
 
-  const sendOnWhatsApp = () => {
+  const sendOnWhatsApp = async () => {
     const form = formRef.current;
     // Not while the same enquiry is being sent to us (it would arrive twice).
     if (!form || sending) return;
@@ -265,9 +297,25 @@ export default function ContactForm({
       return;
     }
     const text = summariseForWhatsApp(form, OTHER, copy);
+    // Opened first, straight from the click: after an await, browsers treat window.open as an unrequested pop-up
+    // and block it (most phones). The lead is saved right after.
     window.open(`${WHATSAPP_URL}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    trackWhatsAppClick(`Enquiry form — ${copy.whatsappLabel}`);
+    setEmailFallback("");
+    // The enquiry continues in WhatsApp, so the form says WhatsApp is open, never "Enquiry sent" (CF-07), and keeps
+    // the details in case the visitor wants to send them again.
     setStatus(copy.status.whatsappOpened);
-    sent.show(form);
+    // Pressing the button again with the same details reopens WhatsApp without saving a second lead.
+    if (savedOnWhatsApp.current === text) return;
+    // Saved in Tech-Vedha-Admin → Leads as "… (via WhatsApp)", in case the visitor never presses send in WhatsApp.
+    const data = new FormData(form);
+    data.set("origin", origin);
+    data.set("page", window.location.pathname);
+    data.set("via", "whatsapp");
+    setSending(true);
+    const result = await settleEnquiry(sendEnquiry("contact", data));
+    setSending(false);
+    if (result.ok === true) savedOnWhatsApp.current = text;
   };
 
   return (
@@ -336,7 +384,8 @@ export default function ContactForm({
             icon="user"
             placeholder={copy.namePlaceholder}
             autoComplete="name"
-            maxLength={100}
+            id={nameId}
+            maxChars={100}
             error={errors.name}
             errorId={errorId("name")}
           />
@@ -350,23 +399,24 @@ export default function ContactForm({
             error={errors.company}
             errorId={errorId("company")}
           />
-          <Field
-            name="phone"
-            label={copy.phoneLabel}
-            icon="phone"
-            placeholder={copy.phonePlaceholder}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            defaultValue={copy.phonePrefill}
-            maxLength={16}
-            onInput={(e) => {
-              const clean = cleanPhoneInput(e.currentTarget.value);
-              if (clean !== e.currentTarget.value) e.currentTarget.value = clean;
-            }}
-            error={errors.phone}
-            errorId={errorId("phone")}
-          />
+          {/* A div, not a <label>: the label would hand clicks to the country drop-down instead of the number box. */}
+          <div className="flex flex-col gap-2.5">
+            <label htmlFor={phoneId} className={LABEL}>
+              {copy.phoneLabel}
+              <Required />
+            </label>
+            <PhoneInput
+              id={phoneId}
+              countryLabel={copy.phoneCountryLabel || CONTACT_FORM_COPY.phoneCountryLabel}
+              otherLabel={copy.phoneOtherLabel || CONTACT_FORM_COPY.phoneOtherLabel}
+              inputClassName={cx(FIELD_PLAIN, "h-[50px]")}
+              boxClassName="h-[50px] rounded-[14px] border border-line bg-surface transition-colors duration-200 hover:border-brand/60"
+              invalidProps={fieldProps("phone")}
+            />
+            <ErrorSlot className="-mt-1.5">
+              <FieldError id={errorId("phone")} message={errors.phone} />
+            </ErrorSlot>
+          </div>
           <Field
             name="email"
             label={copy.emailLabel}
@@ -425,13 +475,18 @@ export default function ContactForm({
           <span className="relative">
             <Glyph name="file" className="pointer-events-none absolute top-[15px] left-4 size-4 text-fg-subtle" />
             <textarea
+              id={messageId}
               name="message"
               rows={3}
-              maxLength={2000}
               placeholder={copy.messagePlaceholder}
               className={cx(FIELD, "block min-h-24 resize-y pt-[13px] pb-3 leading-6")}
+              {...fieldProps("message")}
             />
           </span>
+          <ErrorSlot className="-mt-1.5 flex gap-3">
+            <FieldError id={errorId("message")} message={errors.message} />
+            <CharCount targetId={messageId} max={2000} showFrom={1} />
+          </ErrorSlot>
         </label>
 
         <div className="flex flex-col gap-3 @max-lg:mt-1 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:justify-between @lg:gap-4">
@@ -474,6 +529,11 @@ export default function ContactForm({
             <p role="status" className={cx("[grid-area:1/1]", status.error ? "text-danger" : "text-fg")}>
               {status.text}
             </p>
+            {emailFallback && (
+              <a href={emailFallback} className="mt-1 font-medium text-brand underline-offset-4 hover:underline">
+                {failed.emailLabel}
+              </a>
+            )}
           </div>
         </div>
       </form>

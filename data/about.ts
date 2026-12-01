@@ -51,8 +51,8 @@ function enquiryForm() {
   return {
     nameLabel: f.nameLabel,
     phoneLabel: f.phoneLabel,
-    phonePrefill: f.phonePrefill,
-    phonePlaceholder: f.phonePlaceholder,
+    phoneCountryLabel: f.phoneCountryLabel,
+    phoneOtherLabel: f.phoneOtherLabel,
     emailLabel: f.emailLabel,
     serviceLabel: f.serviceLabel,
     servicePlaceholder: f.servicePlaceholder,

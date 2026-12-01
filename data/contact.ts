@@ -40,6 +40,7 @@ function orderedValidation() {
     textRequired: v.textRequired,
     textTooShort: v.textTooShort,
     textTooLong: v.textTooLong,
+    textLetters: v.textLetters,
     nameRequired: v.nameRequired,
     nameTooShort: v.nameTooShort,
     nameTooLong: v.nameTooLong,
@@ -50,6 +51,9 @@ function orderedValidation() {
     phoneCharacters: v.phoneCharacters,
     phoneLength: v.phoneLength,
     phoneStart: v.phoneStart,
+    phoneCountryLength: v.phoneCountryLength,
+    phoneCountryInvalid: v.phoneCountryInvalid,
+    phoneInternational: v.phoneInternational,
     emailRequired: v.emailRequired,
     emailTooLong: v.emailTooLong,
     emailSpaces: v.emailSpaces,
@@ -99,8 +103,8 @@ export const CONTACT_CONTENT = {
       { icon: "phone", label: "Phone", value: "", link: "", highlight: true },
       { icon: "user", label: "Who you talk to", value: "One point of contact, every service", link: "", highlight: false },
     ] as QuickContact[],
-    /** Shown instead of the phone number only when none is set at all. */
-    phonePlaceholder: "+91 · number to add",
+    /** Shown instead of the phone number only when none is set at all. Empty = the Phone row is hidden then. */
+    phonePlaceholder: "",
     promises: ["Plan before we build", "Security from day one", "We stay after launch"],
     hours: "Mon–Sat · 10:00 AM – 7:00 PM IST",
     regionLabel: "India and abroad",
@@ -175,24 +179,26 @@ export const CONTACT_CONTENT = {
     /** Small badge on the map pin. Empty = the first letters of the pin title. */
     mapPinBadge: "TV",
     mapPinTitle: "Tech Vedha office",
-    addressShort: "Connaught Place, New Delhi",
+    /** Short address under the pin title. Empty = hidden. */
+    addressShort: "",
     directionsLabel: "Get directions",
-    /** What "Get directions" searches for on Google Maps. */
-    mapsQuery: "Connaught Place, New Delhi",
+    /** What "Get directions" searches for on Google Maps. Empty = no "Get directions" button. */
+    mapsQuery: "",
     officeLabel: "Our office",
     city: "New Delhi, India",
-    address: "2nd Floor, Sample Tower, Connaught Place, New Delhi 110001",
+    /** Full office address. Empty = hidden. */
+    address: "",
     hours: "Mon–Sat · 10:00 AM – 7:00 PM IST",
     whatsappLink: "Prefer WhatsApp? Message us anytime",
     procurementTitle: "For procurement teams",
     registration: [
       { label: "Registered name", value: "Tech Vedha Private Limited" },
-      { label: "GSTIN", value: "07AAAAA0000A0Z0" },
-      { label: "UDYAM / MSME", value: "UDYAM-DL-00-0000000" },
-      { label: "CIN", value: "U00000DL0000PTC000000" },
+      { label: "GSTIN", value: "" },
+      { label: "UDYAM / MSME", value: "" },
+      { label: "CIN", value: "" },
       { label: "Certifications", value: "Shared on request" },
     ],
-    /** Shown for a registration number left empty. */
+    /** Unused on the website: a registration row left empty is hidden (kept so saved documents still match). */
     missingValue: "To add",
   },
   /** Thin band above the footer. */
@@ -252,13 +258,14 @@ export function buildContact(content: ContactContent, site: SiteData) {
     brandCard: {
       ...content.brandCard,
       quickContacts: content.brandCard.quickContacts
-        .filter((item) => filled(item.label))
+        // No phone number and no placeholder: a Phone row would be empty, so it is left out.
+        .filter((item) => filled(item.label) && (item.icon !== "phone" || filled(phoneLabel)))
         .map((item) => ({ ...item, value: valueOf(item.icon, item.value), href: linkOf(item.icon, item.link) })),
     },
     channels: {
       ...content.channels,
       cards: content.channels.cards
-        .filter((item) => filled(item.title))
+        .filter((item) => filled(item.title) && (item.icon !== "phone" || filled(phoneLabel)))
         .map((item) => ({ ...item, value: valueOf(item.icon, item.value), href: linkOf(item.icon, item.link) })),
     },
     nextSteps: {
@@ -268,8 +275,12 @@ export function buildContact(content: ContactContent, site: SiteData) {
     company: {
       ...company,
       mapPinBadge: company.mapPinBadge.trim() || initials(company.mapPinTitle),
-      registration: company.registration.filter((row) => filled(row.label)),
-      directionsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(company.mapsQuery)}`,
+      // A row without a value is left out, so the website never shows a made-up or "to add" number.
+      registration: company.registration.filter((row) => filled(row.label) && filled(row.value ?? "")),
+      /** Empty when no maps search is set: the "Get directions" button is then hidden. */
+      directionsUrl: filled(company.mapsQuery)
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(company.mapsQuery.trim())}`
+        : "",
     },
   };
 }

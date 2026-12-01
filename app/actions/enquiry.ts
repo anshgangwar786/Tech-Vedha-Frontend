@@ -5,8 +5,8 @@ import { ADMIN_TIMEOUT_MS, HAS_ADMIN, adminUrl, sharedSecret } from "@/lib/admin
 
 /**
  * Sends an enquiry form to Tech-Vedha-Admin (POST /api/lead/<kind>), which saves it under Leads and emails the team.
- * `ok: false` with `fallback: true` means the admin could not be reached: the form then falls back to the visitor's
- * email app, as before, so no enquiry is lost.
+ * Only `ok: true` means the lead was saved. `ok: false` with `fallback: true` means it was NOT saved because the admin
+ * could not be reached (down, timeout, 5xx): the form shows an error, keeps the details, and offers email/WhatsApp.
  */
 export type EnquiryResult = { ok: boolean; message: string; fallback?: boolean; fieldErrors?: Record<string, string> };
 
@@ -39,7 +39,7 @@ export async function sendEnquiry(kind: "homepage" | "contact", formData: FormDa
     throw new Error(`HTTP ${res.status}`);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    console.error(`[enquiry] admin unavailable, falling back to email: ${reason}`);
+    console.error(`[enquiry] admin unavailable, enquiry NOT saved: ${reason}`);
     return { ok: false, message: "", fallback: true };
   }
 }

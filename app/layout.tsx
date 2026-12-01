@@ -3,12 +3,14 @@ import { Cousine, Inter, Urbanist } from "next/font/google";
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import ScrollReveal from "@/components/layout/ScrollReveal";
+import WhatsAppClickTracker from "@/components/layout/WhatsAppClickTracker";
 import StartProjectModal from "@/components/contact/StartProjectModal";
 import { jsonLdScript, organizationJsonLd } from "@/lib/seo";
 import { SITE as BUNDLED_SITE, fillText } from "@/lib/site";
 import { REVEAL_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { CustomScripts, Gtm, GtmNoscript, JsonLd, trackingEnabled } from "@/components/seo/SeoTags";
 import { getServices, getSite } from "@/server/content";
+import { publicServices } from "@/data/services";
 import { getSeoConfig } from "@/server/seo";
 import PreviewBar from "@/components/preview/PreviewBar";
 import { getPreviewToken } from "@/lib/preview";
@@ -89,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + REVEAL_BOOT_SCRIPT }} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(organizationJsonLd(SITE, SERVICES, LOGO.light.src))} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(organizationJsonLd(SITE, publicServices(SERVICES), LOGO.light.src))} />
         {/* Site-wide schema from Tech-Vedha-Admin → SEO & Scripts (server/seo.ts). */}
         <JsonLd data={seo.global.schemas} />
       </head>
@@ -117,6 +119,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main id="main">{children}</main>
         <Footer />
         <ScrollReveal />
+        {/* Counts WhatsApp button clicks (Tech-Vedha-Admin → WhatsApp clicks); editors previewing drafts are not counted. */}
+        {!previewing && <WhatsAppClickTracker />}
         {/* Editors previewing unsaved changes see a bar with "Exit preview"; visitors never do. */}
         {previewing && <PreviewBar />}
         {/* "Start a project" popup, opened by any link marked data-start-project. */}

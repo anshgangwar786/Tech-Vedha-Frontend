@@ -8,10 +8,18 @@
 
 /** Messages shown under a field when it is filled in wrong (lib/formValidation.ts). */
 export const VALIDATION_COPY = {
-  phoneRequired: "Mobile number is required.",
+  phoneRequired: "Phone number is required.",
   phoneCharacters: "Use digits only.",
+  /** India (+91). */
   phoneLength: "Must be 10 digits.",
+  /** India (+91). */
   phoneStart: "Must start with 5, 6, 7, 8 or 9.",
+  /** Other countries. {country} = the country's name, {digits} = how many digits its numbers have. */
+  phoneCountryLength: "{country} numbers have {digits} digits.",
+  /** Other countries. {country} = the country's name. */
+  phoneCountryInvalid: "Check the number for {country}.",
+  /** "Other" country: the number must start with its country code. */
+  phoneInternational: "Add the country code, e.g. +49 1512 3456789.",
   emailRequired: "Email is required.",
   emailTooLong: "Email is too long.",
   emailSpaces: "Remove the spaces.",
@@ -29,6 +37,8 @@ export const VALIDATION_COPY = {
   textTooShort: "Enter at least 2 characters.",
   /** {max} = the character limit. */
   textTooLong: "Keep it under {max} characters.",
+  /** Company or city with no letters in it ("!!!", "12345"). */
+  textLetters: "Use letters, not only numbers or symbols.",
   serviceRequired: "Select at least one service.",
   otherServiceName: "The service you need",
   companyName: "Company",
@@ -51,13 +61,27 @@ export const SENT_COPY = {
 
 export type SentCopy = typeof SENT_COPY;
 
+/**
+ * Shown when an enquiry could NOT be saved (network down, admin error or timeout). The form keeps what the visitor
+ * typed and offers email and WhatsApp instead. Optional on each page's copy: pages saved before this existed use these.
+ */
+export const FAILED_COPY = {
+  message: "We couldn’t send your enquiry. Your details are still here: try again, or reach us directly.",
+  emailLabel: "Email us these details",
+  whatsappLabel: "Send on WhatsApp",
+};
+
+export type FailedCopy = typeof FAILED_COPY;
+
 /** Short enquiry form ("Let's talk" block on the homepage, About and service pages). */
 export const ENQUIRY_FORM_COPY = {
   formLabel: "Project enquiry",
   nameLabel: "Name",
   phoneLabel: "Phone / WhatsApp",
-  phonePrefill: "+91 ",
-  phonePlaceholder: "+91 98765 43210",
+  /** Screen-reader name of the country-code drop-down next to the phone box. */
+  phoneCountryLabel: "Country code",
+  /** Last choice in the country-code drop-down: the visitor types the code with the number. */
+  phoneOtherLabel: "Other",
   emailLabel: "Email",
   serviceLabel: "Service",
   servicePlaceholder: "Select a service",
@@ -75,7 +99,7 @@ export const ENQUIRY_FORM_COPY = {
   sent: SENT_COPY,
 };
 
-export type EnquiryFormCopy = typeof ENQUIRY_FORM_COPY;
+export type EnquiryFormCopy = typeof ENQUIRY_FORM_COPY & { failed?: FailedCopy };
 
 /** Full enquiry form (Contact page and the "Start a project" pop-up). */
 export const CONTACT_FORM_COPY = {
@@ -93,8 +117,10 @@ export const CONTACT_FORM_COPY = {
   companyLabel: "Company",
   companyPlaceholder: "Business or brand name",
   phoneLabel: "Phone / WhatsApp",
-  phonePrefill: "+91 ",
-  phonePlaceholder: "98765 43210",
+  /** Screen-reader name of the country-code drop-down next to the phone box. */
+  phoneCountryLabel: "Country code",
+  /** Last choice in the country-code drop-down: the visitor types the code with the number. */
+  phoneOtherLabel: "Other",
   emailLabel: "Email",
   emailPlaceholder: "you@company.com",
   cityLabel: "City / country",
@@ -139,7 +165,7 @@ export const CONTACT_FORM_COPY = {
   sent: SENT_COPY,
 };
 
-export type ContactFormCopy = typeof CONTACT_FORM_COPY;
+export type ContactFormCopy = typeof CONTACT_FORM_COPY & { failed?: FailedCopy };
 
 /** A deep copy, so each page's bundled content is its own object. */
 export const formCopy = <T,>(copy: T): T => structuredClone(copy);

@@ -82,7 +82,7 @@ export default async function CompanyDetails() {
                 </span>
                 <span className="flex min-w-28 flex-col whitespace-nowrap">
                   <span className="text-[13px] font-medium text-fg">{copy.mapPinTitle}</span>
-                  <span className="text-xs text-brand">{COMPANY.addressShort}</span>
+                  {COMPANY.addressShort.trim() && <span className="text-xs text-brand">{COMPANY.addressShort}</span>}
                 </span>
               </p>
               <span
@@ -93,6 +93,7 @@ export default async function CompanyDetails() {
               </span>
             </div>
             )}
+            {copy.directionsUrl && (
             <a
               href={copy.directionsUrl}
               target="_blank"
@@ -102,6 +103,7 @@ export default async function CompanyDetails() {
               <Glyph name="navigation" className="size-[15px]" />
               {copy.directionsLabel}
             </a>
+            )}
           </div>
 
           <div data-reveal-stagger className="flex flex-col gap-4 sm:gap-5">
@@ -115,10 +117,12 @@ export default async function CompanyDetails() {
                   <span className="text-[17px] font-medium text-fg">{COMPANY.city}</span>
                 </span>
               </div>
-              <p className="flex items-start gap-2.5 text-sm font-medium text-brand sm:items-center">
-                <Glyph name="building" className="size-[15px]" />
-                {COMPANY.address}
-              </p>
+              {COMPANY.address.trim() && (
+                <p className="flex items-start gap-2.5 text-sm font-medium text-brand sm:items-center">
+                  <Glyph name="building" className="size-[15px]" />
+                  {COMPANY.address}
+                </p>
+              )}
               <p className="flex items-start gap-2.5 text-sm font-medium text-fg-muted sm:items-center">
                 <Glyph name="clock" className="size-[15px]" />
                 {COMPANY.hours}
@@ -134,6 +138,7 @@ export default async function CompanyDetails() {
               </a>
             </address>
 
+            {COMPANY.registration.length > 0 && (
             <div className="rounded-3xl border border-line bg-surface px-5 py-5 sm:px-[26px] sm:py-6">
               <h3 className="flex items-center gap-2.5 pb-2.5 text-base font-medium text-fg">
                 <Glyph name="file" className="size-[17px]" />
@@ -143,11 +148,12 @@ export default async function CompanyDetails() {
                 {COMPANY.registration.map((row, index) => (
                   <div key={index} className="flex justify-between gap-4 border-t border-line py-3 text-sm">
                     <dt className="text-fg-muted">{row.label}</dt>
-                    <dd className="text-right font-medium text-brand">{row.value?.trim() || copy.missingValue}</dd>
+                    <dd className="text-right font-medium text-brand">{row.value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
+            )}
           </div>
         </div>
       </div>

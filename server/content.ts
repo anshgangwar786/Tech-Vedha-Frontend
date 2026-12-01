@@ -7,7 +7,7 @@
 //   • is deduped per request with React cache(), so the layout, the page and generateMetadata share one read.
 
 import { cache } from "react";
-import { ADMIN_TIMEOUT_MS, CONTENT_REVALIDATE_SECONDS, HAS_ADMIN, adminUrl, isAllowedImageSrc } from "@/lib/adminApi";
+import { ADMIN_TIMEOUT_MS, CONTENT_REVALIDATE_SECONDS, HAS_ADMIN, adminUrl, isAllowedImageSrc, sharedSecret } from "@/lib/adminApi";
 import { isImageValue, isPlainObject, mergeContent, patternOf, upgradeLegacyHome, type ListTemplates } from "@/lib/content/mergeContent";
 import {
   CONTENT_DEFAULTS,
@@ -41,18 +41,24 @@ const fetchContent = cache(async (key: string): Promise<unknown> => {
   // Previewing unsaved edits from the admin (lib/preview.ts): only in that browser, never cached.
   const preview = await getPreviewDraft();
   if (preview?.kind === "site-page" && preview.key === key) return preview.content;
+  // The public catalogue leaves out draft services, but previewing a draft service's page needs its entry: read the
+  // full catalogue server-to-server, for this preview only (never cached).
+  if (preview?.kind === "site-page" && key === "services" && preview.key.startsWith(addedServicePageKey(""))) {
+    return readAdmin(key, { cache: "no-store", headers: { "x-revalidate-secret": sharedSecret() } });
+  }
   return fetchSaved(key);
 });
 
 /** The published document of a page (never a preview draft), so it can be read outside a request too. */
 const fetchSaved = cache(async (key: string): Promise<unknown> => {
   if (!HAS_ADMIN) return null;
+  return readAdmin(key, { cache: "force-cache", next: { tags: [contentTag(key)], revalidate: CONTENT_REVALIDATE_SECONDS } });
+});
+
+/** One page's saved document from the admin API, or null (nothing saved, or the admin unreachable). */
+async function readAdmin(key: string, init: RequestInit): Promise<unknown> {
   try {
-    const res = await fetch(adminUrl(`/api/site-pages/client/${key}`), {
-      cache: "force-cache",
-      next: { tags: [contentTag(key)], revalidate: CONTENT_REVALIDATE_SECONDS },
-      signal: AbortSignal.timeout(ADMIN_TIMEOUT_MS),
-    });
+    const res = await fetch(adminUrl(`/api/site-pages/client/${key}`), { ...init, signal: AbortSignal.timeout(ADMIN_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body: unknown = await res.json();
     if (!isPlainObject(body) || !("page" in body)) throw new Error("unexpected response shape");
@@ -62,7 +68,7 @@ const fetchSaved = cache(async (key: string): Promise<unknown> => {
     console.error(`[content] admin API unavailable for "${key}", using bundled content: ${reason}`);
     return null;
   }
-});
+}
 
 /** A file path or URL that points at an image (string image fields: story avatars and photos…). */
 const IMAGE_PATH = /^(\/(?!\/)|https?:\/\/)\S*\.(jpe?g|png|webp|gif|avif|svg)(\?\S*)?$/i;

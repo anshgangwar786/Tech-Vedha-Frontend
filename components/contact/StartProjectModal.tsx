@@ -85,7 +85,7 @@ export default function StartProjectModal({ SITE, WHATSAPP_URL, copy }: StartPro
         </button>
         {/* Stays mounted, so anything typed survives an accidental close. pr-12 keeps the title clear of the ✕. */}
         <div className="[&_form_h2]:pr-12">
-          <ContactForm SITE={SITE} WHATSAPP_URL={WHATSAPP_URL} copy={copy} />
+          <ContactForm SITE={SITE} WHATSAPP_URL={WHATSAPP_URL} copy={copy} origin="popup" />
         </div>
       </div>
     </dialog>

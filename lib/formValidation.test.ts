@@ -6,8 +6,8 @@ import {
   validateContactEnquiry,
   validateEmail,
   validateHomepageEnquiry,
-  validateIndianMobile,
   validateName,
+  validatePhoneNumber,
 } from "./formValidation";
 
 const form = (fields: Record<string, string | string[]>) => {
@@ -21,14 +21,14 @@ describe("cleanPhoneInput", () => {
     expect(cleanPhoneInput("+91 (98765)-43210abc")).toBe("+91 98765-43210");
   });
 
-  it("should cap at 16 characters", () => {
-    expect(cleanPhoneInput("1".repeat(30))).toHaveLength(16);
+  it("should cap at 20 characters", () => {
+    expect(cleanPhoneInput("1".repeat(30))).toHaveLength(20);
   });
 });
 
-describe("validateIndianMobile (frontend copy)", () => {
+describe("validatePhoneNumber (frontend copy, India)", () => {
   it.each(["9876543210", "+91 98765 43210", "09876543210"])("should accept %j", (v) => {
-    expect(validateIndianMobile(v)).toBeNull();
+    expect(validatePhoneNumber(v, "IN")).toBeNull();
   });
 
   it.each([
@@ -37,11 +37,11 @@ describe("validateIndianMobile (frontend copy)", () => {
     ["98765", M.phoneLength],
     ["1234567890", M.phoneStart],
   ])("should reject %j", (v, msg) => {
-    expect(validateIndianMobile(v)).toBe(msg);
+    expect(validatePhoneNumber(v, "IN")).toBe(msg);
   });
 
   it("should use the copy passed in (localised messages)", () => {
-    expect(validateIndianMobile("", { ...M, phoneRequired: "फ़ोन ज़रूरी है" })).toBe("फ़ोन ज़रूरी है");
+    expect(validatePhoneNumber("", "IN", { ...M, phoneRequired: "फ़ोन ज़रूरी है" })).toBe("फ़ोन ज़रूरी है");
   });
 });
 
@@ -86,6 +86,18 @@ describe("validateHomepageEnquiry", () => {
     expect(Object.keys(validateHomepageEnquiry(new FormData())).sort()).toEqual(["email", "name", "phone"]);
   });
 
+  it("should say the phone is required when it's empty, not \"Must be 10 digits.\"", () => {
+    expect(validateHomepageEnquiry(form({ name: "Ravi", phoneCountry: "IN", phone: "", email: "r@x.com" })).phone).toBe(
+      M.phoneRequired,
+    );
+  });
+
+  it("should flag a name over 100 characters instead of cutting it", () => {
+    expect(validateHomepageEnquiry(form({ name: "a".repeat(101), phone: "9876543210", email: "r@x.com" })).name).toBe(
+      M.nameTooLong,
+    );
+  });
+
   it("should cap the message at 2000 characters", () => {
     expect(validateHomepageEnquiry(form({ ...valid, message: "x".repeat(2000) }))).toEqual({});
     expect(validateHomepageEnquiry(form({ ...valid, message: "x".repeat(2001) }))).toEqual({
@@ -125,6 +137,16 @@ describe("validateContactEnquiry", () => {
     const errors = validateContactEnquiry(form({ ...valid, company: "", city: "x".repeat(151) }), OTHER);
     expect(errors.company).toBe("Company is required.");
     expect(errors.city).toBe("Keep it under 150 characters.");
+  });
+
+  it("should reject a company or city with no letters (BUG: \"!!!\" and \"12345\" were accepted)", () => {
+    const errors = validateContactEnquiry(form({ ...valid, company: "!!!", city: "12345" }), OTHER);
+    expect(errors.company).toBe(M.textLetters);
+    expect(errors.city).toBe(M.textLetters);
+  });
+
+  it("should accept a foreign phone with its country chosen (BUG-04)", () => {
+    expect(validateContactEnquiry(form({ ...valid, phoneCountry: "GB", phone: "7911 123456" }), OTHER).phone).toBeUndefined();
   });
 
   it("should require a timeframe", () => {
