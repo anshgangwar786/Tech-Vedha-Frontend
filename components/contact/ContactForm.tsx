@@ -8,6 +8,7 @@ import { settleEnquiry } from "@/lib/enquiryOutcome";
 import { CONTACT_FORM_COPY, FAILED_COPY, type ContactFormCopy } from "@/data/forms";
 import { SITE as BUNDLED_SITE, WHATSAPP_URL as BUNDLED_WHATSAPP_URL } from "@/lib/site";
 import { trackWhatsAppClick } from "@/lib/whatsappTracking";
+import { setLeadPage } from "@/lib/leadPage";
 import { cx } from "@/lib/cx";
 import { mailtoHref } from "@/lib/utils";
 import EnquirySent, { useEnquirySent } from "@/components/ui/EnquirySent";
@@ -263,7 +264,7 @@ export default function ContactForm({
     const data = new FormData(form);
     // Tells the admin which form and which page the lead came from (Leads → Source / Page).
     data.set("origin", origin);
-    data.set("page", window.location.pathname);
+    setLeadPage(data);
     // Saved only on ok: true; offline, errors and timeouts come back as not saved (lib/enquiryOutcome.ts).
     const result = await settleEnquiry(sendEnquiry("contact", data));
     setSending(false);
@@ -310,7 +311,7 @@ export default function ContactForm({
     // Saved in Tech-Vedha-Admin → Leads as "… (via WhatsApp)", in case the visitor never presses send in WhatsApp.
     const data = new FormData(form);
     data.set("origin", origin);
-    data.set("page", window.location.pathname);
+    setLeadPage(data);
     data.set("via", "whatsapp");
     setSending(true);
     const result = await settleEnquiry(sendEnquiry("contact", data));

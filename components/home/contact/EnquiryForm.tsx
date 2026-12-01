@@ -3,6 +3,7 @@
 import { useCallback, useId, useState } from "react";
 import { ArrowRight, ChevronDown, LoaderCircle } from "lucide-react";
 import { sendEnquiry } from "@/app/actions/enquiry";
+import { setLeadPage } from "@/lib/leadPage";
 import { settleEnquiry } from "@/lib/enquiryOutcome";
 import { ENQUIRY_FORM_COPY, FAILED_COPY, type EnquiryFormCopy } from "@/data/forms";
 import { SITE as BUNDLED_SITE, WHATSAPP_URL as BUNDLED_WHATSAPP_URL } from "@/lib/site";
@@ -70,7 +71,7 @@ export default function EnquiryForm({
     }
     const data = new FormData(form);
     // The "Let's talk" section appears on more than the homepage; tell the admin which page this came from.
-    data.set("page", window.location.pathname);
+    setLeadPage(data);
     setSending(true);
     setError("");
     setAlternatives(null);

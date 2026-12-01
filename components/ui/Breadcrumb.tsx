@@ -21,7 +21,7 @@ export default function Breadcrumb({ items, label = "Breadcrumb" }: BreadcrumbPr
                 {item.label}
               </Link>
             ) : (
-              <span aria-current="page" className="text-fg">
+              <span aria-current="page" data-breadcrumb-current className="text-fg">
                 {item.label}
               </span>
             )}
