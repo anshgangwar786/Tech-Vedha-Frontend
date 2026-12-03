@@ -39,6 +39,12 @@ function siteOrigin(): string {
 }
 
 export type NavLink = { label: string; href: string };
+/** A header menu item: a link, or a drop-down of child links. `autoServices` lists the live service pages first. */
+export type MenuLink = NavLink & { autoServices: boolean; children: NavLink[] };
+/** A footer column: a title with its links. */
+export type FooterColumn = { title: string; links: NavLink[] };
+/** A live service page, for menus that list them automatically. */
+export type ServicePageLink = NavLink;
 
 const NAV: NavLink[] = [
   { label: "Work", href: "/#work" },
@@ -47,7 +53,7 @@ const NAV: NavLink[] = [
 ];
 
 /** A service in the header's "Services" drop-down and the phone menu (this list is the menu's own copy). */
-type MenuService = { number: string; wing: string; title: string; href: string; offerings: { title: string; detail: string }[] };
+type MenuService = { number: string; wing: string; title: string; href: string; offerings: { title: string; detail: string; href: string }[] };
 
 const MENU_SERVICES: MenuService[] = [
   {
@@ -56,11 +62,11 @@ const MENU_SERVICES: MenuService[] = [
     title: "Digital Marketing",
     href: "/services/digital-marketing",
     offerings: [
-      { title: "SEO", detail: "Rank higher, grow organic traffic" },
-      { title: "Meta Ads", detail: "Facebook and Instagram campaigns" },
-      { title: "YouTube Marketing", detail: "Video and channel growth" },
-      { title: "Email Marketing", detail: "Targeted global campaigns" },
-      { title: "WhatsApp Marketing", detail: "Broadcasts and business messaging" },
+      { title: "SEO", detail: "Rank higher, grow organic traffic", href: "" },
+      { title: "Meta Ads", detail: "Facebook and Instagram campaigns", href: "" },
+      { title: "YouTube Marketing", detail: "Video and channel growth", href: "" },
+      { title: "Email Marketing", detail: "Targeted global campaigns", href: "" },
+      { title: "WhatsApp Marketing", detail: "Broadcasts and business messaging", href: "" },
     ],
   },
   {
@@ -69,11 +75,11 @@ const MENU_SERVICES: MenuService[] = [
     title: "App Development",
     href: "/services/app-development",
     offerings: [
-      { title: "Android Apps", detail: "Native, high-performance" },
-      { title: "iOS Apps", detail: "Secure, intuitive" },
-      { title: "UI/UX Design", detail: "Interfaces people enjoy" },
-      { title: "Testing and Launch", detail: "QA to store release" },
-      { title: "Ongoing Support", detail: "Updates and maintenance" },
+      { title: "Android Apps", detail: "Native, high-performance", href: "" },
+      { title: "iOS Apps", detail: "Secure, intuitive", href: "" },
+      { title: "UI/UX Design", detail: "Interfaces people enjoy", href: "" },
+      { title: "Testing and Launch", detail: "QA to store release", href: "" },
+      { title: "Ongoing Support", detail: "Updates and maintenance", href: "" },
     ],
   },
   {
@@ -82,11 +88,11 @@ const MENU_SERVICES: MenuService[] = [
     title: "CAD Design and Planning",
     href: "/#service-cad",
     offerings: [
-      { title: "Residential", detail: "Homes, villas, apartments" },
-      { title: "Retail and Showrooms", detail: "Shop layout planning" },
-      { title: "Commercial and Industrial", detail: "Large-scale planning" },
-      { title: "2D and 3D Modelling", detail: "Accurate drawings" },
-      { title: "BOQ", detail: "Bill of quantities" },
+      { title: "Residential", detail: "Homes, villas, apartments", href: "" },
+      { title: "Retail and Showrooms", detail: "Shop layout planning", href: "" },
+      { title: "Commercial and Industrial", detail: "Large-scale planning", href: "" },
+      { title: "2D and 3D Modelling", detail: "Accurate drawings", href: "" },
+      { title: "BOQ", detail: "Bill of quantities", href: "" },
     ],
   },
   {
@@ -95,11 +101,11 @@ const MENU_SERVICES: MenuService[] = [
     title: "Software and Cybersecurity",
     href: "/#service-software",
     offerings: [
-      { title: "Subscription Software", detail: "Monthly or yearly, always supported" },
-      { title: "One-time Software", detail: "Full ownership" },
-      { title: "Threat Detection", detail: "Prevention and monitoring" },
-      { title: "Network and Data Protection", detail: "Secure your assets" },
-      { title: "Compliance and Risk", detail: "Stay audit-ready" },
+      { title: "Subscription Software", detail: "Monthly or yearly, always supported", href: "" },
+      { title: "One-time Software", detail: "Full ownership", href: "" },
+      { title: "Threat Detection", detail: "Prevention and monitoring", href: "" },
+      { title: "Network and Data Protection", detail: "Secure your assets", href: "" },
+      { title: "Compliance and Risk", detail: "Stay audit-ready", href: "" },
     ],
   },
 ];
@@ -153,13 +159,15 @@ export const SITE_CONTENT = {
     servicesLabel: "Services",
     /** Columns of the "Services" drop-down and rows of the phone menu. */
     menuServices: MENU_SERVICES,
+    /** Also add a column for every live service page that has none. */
+    autoServices: false,
     /** Line at the bottom of the drop-down. (Older saved text may still use {count}; it is filled in.) */
     servicesNote: "Why manage four vendors? One partner designs, builds, secures and markets it.",
     servicesLinkLabel: "See how it fits together",
     servicesLinkHref: "/#why",
     whatsappLabel: "WhatsApp",
     /** Links beside "Services" (and in the phone menu). */
-    links: NAV.filter((link) => link.label !== "Work"),
+    links: NAV.filter((link) => link.label !== "Work").map((link): MenuLink => ({ ...link, autoServices: false, children: [] })),
     ctaLabel: "Start a project",
     ctaHref: "/contact",
     /** Phone menu only: button beside WhatsApp at the bottom. */
@@ -181,10 +189,11 @@ export const SITE_CONTENT = {
   /** Bottom of every page. */
   footer: {
     text: "Your trusted partner for complete IT solutions.",
-    servicesTitle: "Services",
-    serviceLinks: MENU_SERVICES.map((service) => ({ label: service.title, href: service.href })),
-    companyTitle: "Company",
-    companyLinks: NAV,
+    /** Link columns, left to right. */
+    columns: [
+      { title: "Services", links: MENU_SERVICES.map((service) => ({ label: service.title, href: service.href })) },
+      { title: "Company", links: NAV },
+    ] as FooterColumn[],
     contactTitle: "Contact",
     /** Text of the call link (opens the phone dialer). Empty = the phone number itself. */
     callLabel: "",
@@ -194,7 +203,7 @@ export const SITE_CONTENT = {
     copyright: "© {year} {name}",
     /** Links in the bottom row (e.g. Privacy, Terms). Empty = none. */
     legalLinks: [] as NavLink[],
-    a11y: { servicesNav: "Services", companyNav: "Company", legalNav: "Legal" },
+    a11y: { legalNav: "Legal" },
   },
   /** Page shown for a broken or old link. */
   notFound: {
@@ -275,18 +284,26 @@ export const SITE_LOCKED: readonly string[] = ["sitemapPage.pages[].path"];
 const NEW_LINK = { label: "", href: "" };
 export const SITE_TEMPLATES: Record<string, unknown> = {
   "seo.keywords": "",
-  "header.links": NEW_LINK,
-  "header.menuServices": { number: "", wing: "", title: "", href: "", offerings: [{ title: "", detail: "" }] },
-  "header.menuServices[].offerings": { title: "", detail: "" },
+  "header.links": { label: "", href: "", autoServices: false, children: [] },
+  "header.links[].children": NEW_LINK,
+  "header.menuServices": { number: "", wing: "", title: "", href: "", offerings: [] },
+  "header.menuServices[].offerings": { title: "", detail: "", href: "" },
   "projectForm.serviceOptions": "",
   "projectForm.timeframes": "",
-  "footer.serviceLinks": NEW_LINK,
-  "footer.companyLinks": NEW_LINK,
+  "footer.columns": { title: "", links: [] },
+  "footer.columns[].links": NEW_LINK,
   "footer.legalLinks": NEW_LINK,
   "notFound.links": NEW_LINK,
   "sitemapPage.services": { title: "", description: "", href: "" },
   "sitemapPage.homeSections": { title: "", href: "/#" },
 };
+
+/** "#why" → "/#why", so a homepage section opens from every page. "#" alone is no link. */
+const menuHref = (href: string) => {
+  const value = href.trim();
+  return value === "#" ? "" : value.startsWith("#") ? `/${value}` : value;
+};
+const menuLink = <T extends NavLink>(link: T): T => ({ ...link, href: menuHref(link.href) });
 
 const isCompleteLink = (link: NavLink) => Boolean(link.label.trim() && link.href.trim());
 
@@ -300,8 +317,40 @@ function wordmark(name: string): [string, string] {
 export const fillText = (pattern: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, String(value)), pattern);
 
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Header menu items that have a label and something to open: a link, or at least one child link. */
+function buildMenuLinks(links: MenuLink[], servicePages: ServicePageLink[]): MenuLink[] {
+  return links
+    .map((link) => {
+      const auto = link.autoServices ? servicePages : [];
+      const own = link.children
+        .map(menuLink)
+        .filter(isCompleteLink)
+        .filter((child) => !auto.some((page) => sameText(page.label, child.label)));
+      return { ...menuLink(link), children: [...auto, ...own] };
+    })
+    .filter((link) => link.label.trim() && (link.href || link.children.length > 0));
+}
+
+/** Columns of the "Services" drop-down; with `autoServices`, live service pages without a column are added last. */
+function buildMenuServices(header: SiteContent["header"], servicePages: ServicePageLink[]): MenuService[] {
+  const own = header.menuServices
+    .filter((service) => service.title.trim())
+    .map((service) => ({
+      ...service,
+      href: menuHref(service.href),
+      offerings: service.offerings
+        .filter((offering) => offering.title.trim())
+        .map((offering) => ({ ...offering, href: menuHref(offering.href) })),
+    }));
+  if (!header.autoServices) return own;
+  const missing = servicePages.filter((page) => !own.some((s) => s.href === page.href || sameText(s.title, page.label)));
+  return [...own, ...missing.map((page) => ({ number: "", wing: "", title: page.label, href: page.href, offerings: [] }))];
+}
+
 /** Everything components need about the site, derived from (live or bundled) SITE_CONTENT. */
-export function buildSite(content: SiteContent) {
+export function buildSite(content: SiteContent, servicePages: ServicePageLink[] = []) {
   const site = {
     name: content.name,
     tagline: content.tagline,
@@ -322,14 +371,15 @@ export function buildSite(content: SiteContent) {
     // A link without both a label and an address (half-filled in the admin) is left out.
     HEADER: {
       ...content.header,
-      links: content.header.links.filter(isCompleteLink),
-      menuServices: content.header.menuServices.filter((service) => service.title.trim()),
+      links: buildMenuLinks(content.header.links, servicePages),
+      menuServices: buildMenuServices(content.header, servicePages),
     },
     PROJECT_FORM: content.projectForm,
     FOOTER: {
       ...content.footer,
-      serviceLinks: content.footer.serviceLinks.filter(isCompleteLink),
-      companyLinks: content.footer.companyLinks.filter(isCompleteLink),
+      columns: content.footer.columns
+        .map((column) => ({ ...column, links: column.links.map(menuLink).filter(isCompleteLink) }))
+        .filter((column) => column.title.trim() && column.links.length > 0),
       legalLinks: content.footer.legalLinks.filter(isCompleteLink),
     },
     WHATSAPP_BUTTON_LABEL: content.whatsappButtonLabel,

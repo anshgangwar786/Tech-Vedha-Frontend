@@ -37,6 +37,7 @@ for (const how of ["500", "offline"] as const) {
     await page.goto("/contact");
     await failServerActions(page, how);
     const form = page.locator("main form").filter({ has: page.locator('[name="timeframe"]') }).first();
+    await form.locator('button[aria-expanded="false"]').first().click();
     await form.locator('label:has(input[name="service"])').first().click();
     await form.locator('[name="name"]').fill("Failure Tester");
     await form.locator('[name="company"]').fill("Audit Co");
@@ -56,6 +57,7 @@ for (const how of ["500", "offline"] as const) {
 
 async function fillContactForm(page: Page) {
   const form = page.locator("main form").filter({ has: page.locator('[name="timeframe"]') }).first();
+  await form.locator('button[aria-expanded="false"]').first().click();
   await form.locator('label:has(input[name="service"])').first().click();
   await form.locator('[name="name"]').fill("Failure Tester");
   await form.locator('[name="company"]').fill("Audit Co");
@@ -99,6 +101,7 @@ test("Start a project pop-up shows an error and keeps the data when saving fails
   const dialog = page.locator("dialog[open]").filter({ has: page.locator("form") });
   await expect(dialog).toHaveCount(1);
   const form = dialog.locator("form");
+  await form.locator('button[aria-expanded="false"]').first().click();
   await form.locator('label:has(input[name="service"])').first().click();
   await form.locator('[name="name"]').fill("Popup Tester");
   await form.locator('[name="company"]').fill("Audit Co");

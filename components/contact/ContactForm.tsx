@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleAlert, LoaderCircle } from "lucide-react";
 import { Glyph, type ContactGlyphName } from "@/components/contact/icons";
 import { sendEnquiry } from "@/app/actions/enquiry";
@@ -9,20 +9,21 @@ import { CONTACT_FORM_COPY, FAILED_COPY, type ContactFormCopy } from "@/data/for
 import { SITE as BUNDLED_SITE, WHATSAPP_URL as BUNDLED_WHATSAPP_URL } from "@/lib/site";
 import { trackWhatsAppClick } from "@/lib/whatsappTracking";
 import { setLeadPage } from "@/lib/leadPage";
+import { useDismiss } from "@/hooks/useDismiss";
 import { cx } from "@/lib/cx";
 import { mailtoHref } from "@/lib/utils";
 import EnquirySent, { useEnquirySent } from "@/components/ui/EnquirySent";
 import { Honeypot } from "@/components/ui/Honeypot";
 import { ErrorSlot, FieldError, INVALID_FIELD, useFieldErrors } from "@/components/ui/FieldError";
-import { focusFirstError, validateContactEnquiry } from "@/lib/formValidation";
+import { focusFirstError, validateContactEnquiry, type FieldErrors } from "@/lib/formValidation";
 import { normalizePhone } from "@/lib/phone";
 import PhoneInput from "@/components/ui/PhoneInput";
 import CharCount from "@/components/ui/CharCount";
 
 const LABEL = "text-[13px] font-medium text-fg";
-/** Service option: a 2-up tile on phones, a pill from `sm` up. */
+/** Service option: a row in the "What do you need?" drop-down. */
 const CHIP =
-  "flex cursor-pointer items-center gap-2.5 border border-line bg-surface text-[13px] font-medium text-fg max-sm:min-h-14 max-sm:rounded-2xl max-sm:px-3 max-sm:py-2.5 max-sm:text-sm max-sm:leading-tight max-sm:has-checked:ring-1 max-sm:has-checked:ring-brand/40 sm:h-10 sm:gap-2 sm:rounded-full sm:pr-4 sm:pl-3 transition-colors duration-200 hover:border-brand/60 has-checked:border-brand has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand";
+  "relative flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-sm leading-tight font-medium text-fg transition-colors duration-200 hover:bg-surface-raised has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand";
 const CHECKBOX =
   "flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-line text-white transition-colors duration-200 peer-checked:border-brand peer-checked:bg-brand [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100";
 const FIELD =
@@ -31,18 +32,12 @@ const FIELD =
 /** FIELD without the room for an icon (the phone box has the country code in front instead). */
 const FIELD_PLAIN = FIELD.replace("pl-[42px]", "pl-4");
 
-/** Numbered group label for the single-column layout: splits the long form into three short parts. */
-function PhoneStep({ number, children, className }: { number: string; children: React.ReactNode; className?: string }) {
-  return (
-    <p aria-hidden className={cx("flex items-center gap-2.5 @md:hidden", className)}>
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">
-        {number}
-      </span>
-      <span className="text-[11px] font-medium tracking-[0.14em] text-fg-subtle uppercase">{children}</span>
-      <span className="h-px flex-1 bg-line" />
-    </p>
-  );
-}
+/** Text boxes: a little shorter on phones. */
+const FIELD_HEIGHT = "h-[50px] max-sm:h-12";
+/** Label above its box: closer together on phones. */
+const STACK = "flex flex-col gap-2.5 max-sm:gap-1.5";
+/** Error line under a box. Phones reserve no space for it: it takes room only while there is a message. */
+const SLOT = "-mt-1.5 max-sm:mt-0 max-sm:min-h-0 max-sm:empty:hidden";
 
 function Required() {
   return (
@@ -88,7 +83,7 @@ function Field({
   errorId,
 }: FieldProps) {
   return (
-    <label className="flex flex-col gap-2.5">
+    <label className={STACK}>
       <span className={LABEL}>
         {label}
         <Required />
@@ -108,10 +103,10 @@ function Field({
           onInput={onInput}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className={cx(FIELD, "h-[50px]")}
+          className={cx(FIELD, FIELD_HEIGHT)}
         />
       </span>
-      <ErrorSlot className="-mt-1.5 flex gap-3">
+      <ErrorSlot className={cx(SLOT, "flex gap-3")}>
         <FieldError id={errorId} message={error} />
         {maxChars && id && <CharCount targetId={id} max={maxChars} showFrom={Math.floor(maxChars * 0.8)} />}
       </ErrorSlot>
@@ -231,6 +226,17 @@ export default function ContactForm({
   const [emailFallback, setEmailFallback] = useState("");
   const failed = copy.failed ?? FAILED_COPY;
   const [selected, setSelected] = useState<string[]>([]);
+  /** Whether the services drop-down is open. */
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const servicesId = `${uid}-services`;
+  const servicesRef = useRef<HTMLDivElement>(null);
+  const servicesButtonRef = useRef<HTMLButtonElement>(null);
+  const closeServices = useCallback(() => setServicesOpen(false), []);
+  useDismiss(servicesRef, servicesOpen, closeServices);
+  // Opened near the bottom of the screen: bring the whole list into view.
+  useEffect(() => {
+    if (servicesOpen) document.getElementById(servicesId)?.scrollIntoView({ block: "nearest" });
+  }, [servicesOpen, servicesId]);
   const otherOpen = selected.includes(OTHER);
   const messages = copy.validation;
   const validate = useCallback((data: FormData) => validateContactEnquiry(data, OTHER, messages), [OTHER, messages]);
@@ -238,6 +244,7 @@ export default function ContactForm({
   const sent = useEnquirySent(
     useCallback(() => {
       setSelected([]);
+      setServicesOpen(false);
       setStatusState({ text: "", error: false });
       setEmailFallback("");
       clear();
@@ -248,6 +255,12 @@ export default function ContactForm({
   const toggle = (name: string, checked: boolean) =>
     setSelected((current) => (checked ? [...current, name] : current.filter((entry) => entry !== name)));
 
+  /** Focuses the first wrong field. The service boxes sit in a closed drop-down: focus its button instead. */
+  const focusError = (form: HTMLFormElement, invalid: FieldErrors) => {
+    if (Object.keys(invalid)[0] === "service") servicesButtonRef.current?.focus();
+    else focusFirstError(form, invalid);
+  };
+
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -255,7 +268,7 @@ export default function ContactForm({
     const invalid = validateForm(form);
     if (Object.keys(invalid).length) {
       setStatus(copy.status.fixFields, true);
-      focusFirstError(form, invalid);
+      focusError(form, invalid);
       return;
     }
     setSending(true);
@@ -276,7 +289,7 @@ export default function ContactForm({
     if (!result.fallback) {
       if (result.fieldErrors && Object.keys(result.fieldErrors).length) {
         show(result.fieldErrors);
-        focusFirstError(form, result.fieldErrors);
+        focusError(form, result.fieldErrors);
       }
       setStatus(result.message || copy.status.error, true);
       return;
@@ -294,7 +307,7 @@ export default function ContactForm({
     const invalid = validateForm(form);
     if (Object.keys(invalid).length) {
       setStatus(copy.status.fixFields, true);
-      focusFirstError(form, invalid);
+      focusError(form, invalid);
       return;
     }
     const text = summariseForWhatsApp(form, OTHER, copy);
@@ -321,41 +334,93 @@ export default function ContactForm({
 
   return (
     <>
-      <form ref={formRef} onSubmit={onSubmit} {...formHandlers} aria-labelledby={titleId} className="@container flex flex-col gap-5">
+      <form ref={formRef} onSubmit={onSubmit} {...formHandlers} aria-labelledby={titleId} className="@container flex flex-col gap-5 max-sm:gap-3.5">
         <Honeypot />
         <div className="flex flex-col gap-1.5">
           <h2 id={titleId} className="font-display text-[28px] leading-tight tracking-[-0.01em] text-fg sm:text-[30px]">
             {copy.title}
           </h2>
-          {copy.requiredNote.trim() && <p className="text-[13px] text-fg-subtle">{copy.requiredNote}</p>}
+          {copy.requiredNote.trim() && <p className="text-[13px] text-fg-subtle max-sm:sr-only">{copy.requiredNote}</p>}
         </div>
 
-        <PhoneStep number="1" className="-mb-1">{copy.step1}</PhoneStep>
-        <fieldset className="-mb-3 flex flex-col gap-2.5" {...fieldProps("service")}>
-          <legend className={cx(LABEL, "mb-2.5")}>
+        <fieldset className="-mb-3 flex flex-col gap-2.5 max-sm:mb-0 max-sm:gap-1.5" {...fieldProps("service")}>
+          <legend className={cx(LABEL, "mb-2.5 max-sm:mb-1.5")}>
             {copy.servicesLabel}
             <Required />
           </legend>
-          {/* One column on the smallest phones (< 360 px), where long words would not fit two-up. */}
-          <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1 sm:flex sm:flex-wrap">
-            {[...new Set([...copy.serviceOptions.map((option) => option.trim()).filter(Boolean), OTHER])].map((name) => (
-              <label key={name} className={cx(CHIP, name === OTHER && "max-sm:col-span-full")}>
-                <input
-                  type="checkbox"
-                  name="service"
-                  value={name}
-                  checked={selected.includes(name)}
-                  onChange={(event) => toggle(name, event.target.checked)}
-                  // aria-expanded isn't valid on a checkbox; point at the field only while it exists.
-                  aria-controls={name === OTHER && otherOpen ? otherId : undefined}
-                  className="peer sr-only"
+          <div className="flex flex-col gap-2">
+            {/* The list floats over the fields below, so opening it never changes the form's height. */}
+            <div
+              ref={servicesRef}
+              className="relative z-20"
+              onBlur={(event) => {
+                // Tabbing out, or ticking "Others" (its text box takes focus), closes the list.
+                const next = event.relatedTarget;
+                // Only another field counts: clicking a label first focuses the pop-up's scroll area, outside the form.
+                if (next && formRef.current?.contains(next) && !event.currentTarget.contains(next)) closeServices();
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || !servicesOpen) return;
+                // Closes only the list, not the pop-up around the form.
+                event.preventDefault();
+                closeServices();
+                servicesButtonRef.current?.focus();
+              }}
+            >
+              <button
+                ref={servicesButtonRef}
+                type="button"
+                aria-expanded={servicesOpen}
+                aria-controls={servicesId}
+                onClick={() => setServicesOpen((open) => !open)}
+                className={cx(
+                  "flex w-full cursor-pointer items-center gap-2 rounded-[14px] border bg-surface px-4 text-left text-base transition-colors duration-200 hover:border-brand/60 sm:text-sm focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:outline-none",
+                  FIELD_HEIGHT,
+                  errors.service ? "border-danger" : "border-line",
+                  selected.length ? "text-fg" : "text-fg-subtle",
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate">{selected[0] ?? (copy.servicesPlaceholder || CONTACT_FORM_COPY.servicesPlaceholder)}</span>
+                {selected.length > 1 && (
+                  <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-white">
+                    +{selected.length - 1}
+                  </span>
+                )}
+                <ChevronDown
+                  aria-hidden
+                  className={cx("size-4 shrink-0 text-fg-subtle transition-transform duration-250 motion-reduce:transition-none", servicesOpen && "rotate-180")}
                 />
-                <span aria-hidden className={CHECKBOX}>
-                  <Check className="size-3" strokeWidth={3} />
-                </span>
-                {name}
-              </label>
-            ))}
+              </button>
+              <div
+                id={servicesId}
+                className={cx(
+                  "absolute inset-x-0 top-full mt-2 scroll-mb-4 grid max-h-[min(20rem,60dvh)] origin-top gap-0.5 overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_24px_48px_-16px_rgb(3_10_23/0.35)] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none @md:grid-cols-2 @md:gap-1",
+                  // Closing also fades `visibility` (hidden at the end), so a closed list can't be tabbed into.
+                  servicesOpen
+                    ? "visible translate-y-0 scale-100 opacity-100 transition-[opacity,translate,scale]"
+                    : "pointer-events-none invisible -translate-y-2 scale-[0.98] opacity-0 transition-[opacity,translate,scale,visibility]",
+                )}
+              >
+                {[...new Set([...copy.serviceOptions.map((option) => option.trim()).filter(Boolean), OTHER])].map((name) => (
+                  <label key={name} className={CHIP}>
+                    <input
+                      type="checkbox"
+                      name="service"
+                      value={name}
+                      checked={selected.includes(name)}
+                      onChange={(event) => toggle(name, event.target.checked)}
+                      // aria-expanded isn't valid on a checkbox; point at the field only while it exists.
+                      aria-controls={name === OTHER && otherOpen ? otherId : undefined}
+                      className="peer sr-only"
+                    />
+                    <span aria-hidden className={CHECKBOX}>
+                      <Check className="size-3" strokeWidth={3} />
+                    </span>
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </div>
             {otherOpen && (
               <input
                 id={otherId}
@@ -366,19 +431,18 @@ export default function ContactForm({
                 aria-label={copy.otherServicePlaceholder || OTHER}
                 {...fieldProps("otherService")}
                 placeholder={copy.otherServicePlaceholder}
-                className={"h-[50px] w-full min-w-0 flex-1 rounded-[14px] border border-line bg-surface px-4 text-base text-fg transition-colors max-sm:col-span-full sm:h-10 sm:rounded-full sm:w-auto sm:min-w-[220px] sm:text-[13px] duration-200 placeholder:text-fg-subtle hover:border-brand/60 focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none " + INVALID_FIELD}
+                className={cx(FIELD_PLAIN, FIELD_HEIGHT)}
               />
             )}
           </div>
-          <ErrorSlot className="-mt-1.5">
+          <ErrorSlot className={SLOT}>
             <FieldError id={errorId("service")} message={errors.service} />
             <FieldError id={errorId("otherService")} message={errors.otherService} />
           </ErrorSlot>
         </fieldset>
 
-        <PhoneStep number="2" className="mt-2 -mb-1">{copy.step2}</PhoneStep>
         {/* Two-up only when the form itself is wide enough (not by screen width: the form sits in a column). */}
-        <div className="-mb-3 grid gap-x-[18px] gap-y-2 @md:grid-cols-2">
+        <div className="-mb-3 grid gap-x-[18px] gap-y-2 max-sm:mb-0 max-sm:gap-y-3.5 @md:grid-cols-2">
           <Field
             name="name"
             label={copy.nameLabel}
@@ -401,7 +465,7 @@ export default function ContactForm({
             errorId={errorId("company")}
           />
           {/* A div, not a <label>: the label would hand clicks to the country drop-down instead of the number box. */}
-          <div className="flex flex-col gap-2.5">
+          <div className={STACK}>
             <label htmlFor={phoneId} className={LABEL}>
               {copy.phoneLabel}
               <Required />
@@ -410,11 +474,11 @@ export default function ContactForm({
               id={phoneId}
               countryLabel={copy.phoneCountryLabel || CONTACT_FORM_COPY.phoneCountryLabel}
               otherLabel={copy.phoneOtherLabel || CONTACT_FORM_COPY.phoneOtherLabel}
-              inputClassName={cx(FIELD_PLAIN, "h-[50px]")}
-              boxClassName="h-[50px] rounded-[14px] border border-line bg-surface transition-colors duration-200 hover:border-brand/60"
+              inputClassName={cx(FIELD_PLAIN, FIELD_HEIGHT)}
+              boxClassName={cx(FIELD_HEIGHT, "rounded-[14px] border border-line bg-surface transition-colors duration-200 hover:border-brand/60")}
               invalidProps={fieldProps("phone")}
             />
-            <ErrorSlot className="-mt-1.5">
+            <ErrorSlot className={SLOT}>
               <FieldError id={errorId("phone")} message={errors.phone} />
             </ErrorSlot>
           </div>
@@ -439,8 +503,7 @@ export default function ContactForm({
             error={errors.city}
             errorId={errorId("city")}
           />
-          <PhoneStep number="3" className="mt-2 mb-2">{copy.step3}</PhoneStep>
-          <label className="flex flex-col gap-2.5">
+          <label className={STACK}>
             <span className={LABEL}>
               {copy.timeframeLabel}
               <Required />
@@ -451,7 +514,7 @@ export default function ContactForm({
                 name="timeframe"
                 required
                 defaultValue=""
-                className={cx(FIELD, "h-[50px] appearance-none pr-10 invalid:text-fg-subtle")}
+                className={cx(FIELD, FIELD_HEIGHT, "appearance-none pr-10 invalid:text-fg-subtle")}
                 {...fieldProps("timeframe")}
               >
                 <option value="" disabled>
@@ -465,13 +528,13 @@ export default function ContactForm({
               </select>
               <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-fg-subtle" />
             </span>
-            <ErrorSlot className="-mt-1.5">
+            <ErrorSlot className={SLOT}>
               <FieldError id={errorId("timeframe")} message={errors.timeframe} />
             </ErrorSlot>
           </label>
         </div>
 
-        <label className="flex flex-col gap-2.5">
+        <label className={STACK}>
           <span className={LABEL}>{copy.messageLabel}</span>
           <span className="relative">
             <Glyph name="file" className="pointer-events-none absolute top-[15px] left-4 size-4 text-fg-subtle" />
@@ -480,22 +543,22 @@ export default function ContactForm({
               name="message"
               rows={3}
               placeholder={copy.messagePlaceholder}
-              className={cx(FIELD, "block min-h-24 resize-y pt-[13px] pb-3 leading-6")}
+              className={cx(FIELD, "block min-h-24 resize-y max-sm:field-sizing-content max-sm:max-h-48 max-sm:min-h-12 max-sm:resize-none pt-[13px] pb-3 leading-6")}
               {...fieldProps("message")}
             />
           </span>
-          <ErrorSlot className="-mt-1.5 flex gap-3">
+          <ErrorSlot className={cx(SLOT, "flex gap-3")}>
             <FieldError id={errorId("message")} message={errors.message} />
             <CharCount targetId={messageId} max={2000} showFrom={1} />
           </ErrorSlot>
         </label>
 
-        <div className="flex flex-col gap-3 @max-lg:mt-1 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:justify-between @lg:gap-4">
+        <div className="flex flex-col gap-3 max-sm:@max-lg:flex-row @max-lg:mt-1 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:justify-between @lg:gap-4">
           <button
             type="submit"
             aria-disabled={sending}
             aria-busy={sending}
-            className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-12px_var(--glow)] transition duration-200 hover:brightness-110 aria-disabled:cursor-wait aria-disabled:opacity-70"
+            className="inline-flex h-12 items-center justify-center gap-2.5 max-sm:@max-lg:flex-1 rounded-full bg-primary px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-12px_var(--glow)] transition duration-200 hover:brightness-110 aria-disabled:cursor-wait aria-disabled:opacity-70"
           >
             {copy.submitLabel}
             {sending ? (
@@ -507,10 +570,10 @@ export default function ContactForm({
           <button
             type="button"
             onClick={sendOnWhatsApp}
-            className="inline-flex items-center gap-2 text-sm font-medium text-fg transition-colors duration-200 hover:text-brand @max-lg:h-12 @max-lg:justify-center @max-lg:rounded-full @max-lg:border @max-lg:border-line @max-lg:bg-surface @max-lg:text-[15px] @max-lg:hover:border-brand"
+            className="inline-flex items-center gap-2 text-sm font-medium text-fg transition-colors duration-200 hover:text-brand @max-lg:h-12 max-sm:@max-lg:w-12 max-sm:@max-lg:shrink-0 @max-lg:justify-center @max-lg:rounded-full @max-lg:border @max-lg:border-line @max-lg:bg-surface @max-lg:text-[15px] @max-lg:hover:border-brand"
           >
-            <Glyph name="chat" className="size-4 @max-lg:text-[#25d366]" />
-            <span className="@lg:hidden">{copy.whatsappShortLabel || copy.whatsappLabel}</span>
+            <Glyph name="chat" className="size-4 max-sm:@max-lg:size-5 @max-lg:text-[#25d366]" />
+            <span className="max-sm:@max-lg:sr-only @lg:hidden">{copy.whatsappShortLabel || copy.whatsappLabel}</span>
             <span className="@max-lg:hidden">{copy.whatsappLabel}</span>
           </button>
         </div>

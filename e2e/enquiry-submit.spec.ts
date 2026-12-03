@@ -31,6 +31,7 @@ test("contact page enquiry is saved", async ({ page }) => {
   await page.goto("/contact");
   const form = page.locator("main form").filter({ has: page.locator('[name="timeframe"]') }).first();
   // Checkboxes are visually hidden (custom boxes): tick through the label.
+  await form.locator('button[aria-expanded="false"]').first().click();
   await form.locator('label:has(input[name="service"])').first().click();
   await form.locator('[name="name"]').fill("Audit Tester Contact");
   await form.locator('[name="company"]').fill("Audit Co");

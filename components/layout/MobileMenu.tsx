@@ -14,7 +14,25 @@ import {
   WHATSAPP_URL as BUNDLED_WHATSAPP_URL,
   fillText,
   type HeaderCopy,
+  type NavLink,
 } from "@/lib/site";
+import { externalLinkProps } from "@/lib/utils";
+
+/** Indented child links of a menu item (the sheet closes on any link tap). */
+function SubLinks({ links, className }: { links: NavLink[]; className: string }) {
+  if (links.length === 0) return null;
+  return (
+    <ul className={cx("flex flex-col pb-3", className)}>
+      {links.map((link, index) => (
+        <li key={index}>
+          <Link href={link.href} className="flex min-h-11 items-center text-[15px] text-fg-muted hover:text-fg" {...externalLinkProps(link.href)}>
+            {link.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Hamburger menu for phones and tablets: a sheet that fills the screen under the header.
@@ -106,6 +124,7 @@ export default function MobileMenu({
                       </span>
                       <ArrowUpRight aria-hidden className="size-4 shrink-0 text-fg-subtle transition-colors group-hover:text-brand" />
                     </Link>
+                    <SubLinks links={service.offerings.filter((o) => o.href).map((o) => ({ label: o.title, href: o.href }))} className="pl-9" />
                   </li>
                 );
               })}
@@ -118,10 +137,14 @@ export default function MobileMenu({
               const current = link.href === pathname;
               return (
                 <li key={index}>
+                  {!link.href ? (
+                    <p className="flex min-h-12 items-center font-display text-2xl text-fg">{link.label}</p>
+                  ) : (
                   <Link
                     href={link.href}
                     onClick={close}
                     aria-current={current ? "page" : undefined}
+                    {...externalLinkProps(link.href)}
                     className={cx(
                       "flex min-h-12 items-center gap-2.5 font-display text-2xl",
                       current ? "text-brand" : "text-fg",
@@ -130,6 +153,8 @@ export default function MobileMenu({
                     {link.label}
                     {current && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
                   </Link>
+                  )}
+                  <SubLinks links={link.children} className="pl-4" />
                 </li>
               );
             })}

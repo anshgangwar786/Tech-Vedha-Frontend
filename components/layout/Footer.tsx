@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cx } from "@/lib/cx";
+import { externalLinkProps } from "@/lib/utils";
 import { fillText } from "@/lib/site";
 import { getSite } from "@/server/content";
 
@@ -23,29 +24,19 @@ export default async function Footer() {
             {FOOTER.text.trim() && <p className="text-[15px] leading-6 text-fg-muted">{FOOTER.text}</p>}
           </div>
 
-          {/* Phones: Services and Company side by side, Contact below across both columns. */}
+          {/* Phones: link columns two by two, Contact below across both columns. */}
           <div className="grid w-full max-w-[720px] grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 sm:gap-14">
-            {/* A column whose links were all removed in the admin is left out. */}
-            {FOOTER.serviceLinks.length > 0 && (
-              <nav aria-label={FOOTER.a11y.servicesNav} className="flex flex-col sm:gap-2.5">
-                <p className={columnTitle}>{FOOTER.servicesTitle}</p>
-                {FOOTER.serviceLinks.map((link, index) => (
-                  <Link key={index} href={link.href} className={footerLink}>
+            {/* A column without a title or links is left out (lib/site.ts). */}
+            {FOOTER.columns.map((column, index) => (
+              <nav key={index} aria-label={column.title} className="flex flex-col sm:gap-2.5">
+                <p className={columnTitle}>{column.title}</p>
+                {column.links.map((link, linkIndex) => (
+                  <Link key={linkIndex} href={link.href} className={footerLink} {...externalLinkProps(link.href)}>
                     {link.label}
                   </Link>
                 ))}
               </nav>
-            )}
-            {FOOTER.companyLinks.length > 0 && (
-              <nav aria-label={FOOTER.a11y.companyNav} className="flex flex-col sm:gap-2.5">
-                <p className={columnTitle}>{FOOTER.companyTitle}</p>
-                {FOOTER.companyLinks.map((link, index) => (
-                  <Link key={index} href={link.href} className={footerLink}>
-                    {link.label}
-                  </Link>
-                ))}
-              </nav>
-            )}
+            ))}
             <div className="col-span-2 flex flex-col sm:col-span-1 sm:gap-2.5">
               <p className={columnTitle}>{FOOTER.contactTitle}</p>
               <a href={EMAIL_URL} className={cx(footerLink, "break-all")}>

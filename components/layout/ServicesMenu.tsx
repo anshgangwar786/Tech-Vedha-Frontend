@@ -65,7 +65,7 @@ export default function ServicesMenu({
           {SERVICES.map((service, index) => (
             <div key={`${index}-${service.title}`}>
               <p className="text-[11px] font-medium tracking-[0.12em] text-accent uppercase">
-                {service.number} · {service.wing}
+                {[service.number, service.wing].filter((text) => text.trim()).join(" · ")}
               </p>
               <Link
                 href={service.href || "/"}
@@ -76,9 +76,20 @@ export default function ServicesMenu({
                 <ArrowRight aria-hidden className="size-4 shrink-0" />
               </Link>
               <ul className="mt-6 flex flex-col gap-4">
-                {service.offerings.filter((offering) => offering.title.trim()).map((offering, offeringIndex) => (
+                {service.offerings.map((offering, offeringIndex) => (
                   <li key={offeringIndex}>
-                    <p className="text-sm font-medium text-fg">{offering.title}</p>
+                    {offering.href ? (
+                      <Link
+                        href={offering.href}
+                        onClick={close}
+                        className="text-sm font-medium text-fg hover:text-brand hover:underline"
+                        {...externalLinkProps(offering.href)}
+                      >
+                        {offering.title}
+                      </Link>
+                    ) : (
+                      <p className="text-sm font-medium text-fg">{offering.title}</p>
+                    )}
                     <p className="text-[13px] text-fg-subtle">{offering.detail}</p>
                   </li>
                 ))}

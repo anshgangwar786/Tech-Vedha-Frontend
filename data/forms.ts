@@ -105,13 +105,13 @@ export type EnquiryFormCopy = typeof ENQUIRY_FORM_COPY & { failed?: FailedCopy }
 export const CONTACT_FORM_COPY = {
   title: "Send an enquiry",
   requiredNote: "Fields marked * are required.",
-  step1: "What you need",
   servicesLabel: "What do you need?",
+  /** Text in the closed "What do you need?" drop-down. */
+  servicesPlaceholder: "Select services",
   /** Choices in "What do you need?" (the "Others" choice is added after them). */
   serviceOptions: ["Digital Marketing", "App Development", "CAD Design and Planning", "Software and Cybersecurity"],
   otherServiceLabel: "Others",
   otherServicePlaceholder: "Tell us the service you need",
-  step2: "About you",
   nameLabel: "Your name",
   namePlaceholder: "Full name",
   companyLabel: "Company",
@@ -125,7 +125,6 @@ export const CONTACT_FORM_COPY = {
   emailPlaceholder: "you@company.com",
   cityLabel: "City / country",
   cityPlaceholder: "Where is the business?",
-  step3: "Timing and details",
   timeframeLabel: "When do you want to start?",
   timeframePlaceholder: "Select a timeframe",
   /** Choices in "When do you want to start?". */
@@ -134,7 +133,7 @@ export const CONTACT_FORM_COPY = {
   messagePlaceholder: "Goals, current setup, anything we should know…",
   submitLabel: "Send enquiry",
   whatsappLabel: "Prefer WhatsApp? Send these details there",
-  /** Shown instead of whatsappLabel on phones. */
+  /** Shown instead of whatsappLabel in a narrow form; on phones the button is an icon and this is read aloud. */
   whatsappShortLabel: "Send on WhatsApp instead",
   note: "One person from our team replies with next steps. No spam, no sales calls.",
   /** Messages in the box under the buttons. */

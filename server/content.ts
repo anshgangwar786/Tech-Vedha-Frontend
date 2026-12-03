@@ -8,7 +8,7 @@
 
 import { cache } from "react";
 import { ADMIN_TIMEOUT_MS, CONTENT_REVALIDATE_SECONDS, HAS_ADMIN, adminUrl, isAllowedImageSrc, sharedSecret } from "@/lib/adminApi";
-import { isImageValue, isPlainObject, mergeContent, patternOf, upgradeLegacyHome, type ListTemplates } from "@/lib/content/mergeContent";
+import { isImageValue, isPlainObject, mergeContent, patternOf, upgradeLegacyHome, upgradeLegacySite, type ListTemplates } from "@/lib/content/mergeContent";
 import {
   CONTENT_DEFAULTS,
   CONTENT_LOCKED,
@@ -29,7 +29,7 @@ import {
   type CustomServicePageContent,
 } from "@/data/custom-service-pages";
 import { addedServicePageKey } from "@/lib/content/serviceSlugs";
-import { withAddedServices, type Service } from "@/data/services";
+import { hasServicePage, publicServices, serviceHref, withAddedServices, type Service } from "@/data/services";
 import { buildSite } from "@/lib/site";
 
 /**
@@ -108,7 +108,7 @@ function guardImages(value: unknown, def: unknown, templates: ListTemplates = {}
 /** A page's live content: the saved document merged over the bundled copy, with every image checked. */
 const getContent = cache(async <K extends ContentKey>(key: K): Promise<Content<K>> => {
   const fetched = await fetchContent(key);
-  const raw = key === "home" ? upgradeLegacyHome(fetched) : fetched;
+  const raw = key === "home" ? upgradeLegacyHome(fetched) : key === "site" ? upgradeLegacySite(fetched) : fetched;
   const defaults = CONTENT_DEFAULTS[key];
   if (raw == null) return defaults;
   const merged = mergeContent(raw, defaults, CONTENT_LOCKED[key], CONTENT_TEMPLATES[key]);
@@ -116,7 +116,14 @@ const getContent = cache(async <K extends ContentKey>(key: K): Promise<Content<K
 });
 
 /** Brand, contact details, header, footer and the other site-wide parts (lib/site.ts shape). */
-export const getSite = cache(async () => buildSite(await getContent("site")));
+export const getSite = cache(async () => {
+  const content = await getContent("site");
+  // Only menus that list the service pages automatically need the catalogue.
+  const { header } = content;
+  if (!header.autoServices && !header.links.some((link) => link.autoServices)) return buildSite(content);
+  const pages = publicServices(await getServices()).filter(hasServicePage);
+  return buildSite(content, pages.map((service) => ({ label: service.title, href: serviceHref(service) })));
+});
 
 /** Homepage content, grouped by page section in page order (data/home.ts HOME_CONTENT). */
 export const getHome = cache(async () => getContent("home"));

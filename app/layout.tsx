@@ -110,10 +110,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {SKIP_LINK}
         </a>
-        {/* Reading-progress line (CSS scroll timeline). */}
+        {/* Reading-progress line (CSS scroll timeline). Sits inside container-site's side padding at every width. */}
         <div
           aria-hidden
-          className="scroll-progress fixed top-0 left-[23px] z-40 hidden h-screen w-0.5 origin-top rounded-full bg-linear-to-b from-transparent via-[#1e9bf0] via-[8%] to-brand shadow-[0_0_12px_rgb(30_155_240/0.6)] supports-[animation-timeline:scroll()]:2xl:block"
+          className="scroll-progress fixed inset-y-0 left-2 z-40 hidden w-0.5 origin-top rounded-full bg-linear-to-b from-transparent via-[#1e9bf0] via-[8%] to-brand shadow-[0_0_12px_rgb(30_155_240/0.6)] sm:left-3.5 lg:left-[23px] supports-[animation-timeline:scroll()]:block"
         />
         <Header />
         <main id="main">{children}</main>

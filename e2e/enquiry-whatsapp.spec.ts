@@ -22,6 +22,7 @@ async function stubOutside(page: Page) {
 
 async function fillContactForm(form: Locator) {
   // Checkboxes are visually hidden (custom boxes): tick through the label.
+  await form.locator('button[aria-expanded="false"]').first().click();
   await form.locator('label:has(input[name="service"])').first().click();
   await form.locator('[name="name"]').fill("Audit Tester WhatsApp");
   await form.locator('[name="company"]').fill("Audit Co");
