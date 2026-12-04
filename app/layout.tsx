@@ -4,6 +4,7 @@ import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import ScrollReveal from "@/components/layout/ScrollReveal";
 import WhatsAppClickTracker from "@/components/layout/WhatsAppClickTracker";
+import PageViewTracker from "@/components/layout/PageViewTracker";
 import StartProjectModal from "@/components/contact/StartProjectModal";
 import { jsonLdScript, organizationJsonLd } from "@/lib/seo";
 import { SITE as BUNDLED_SITE, fillText } from "@/lib/site";
@@ -121,6 +122,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ScrollReveal />
         {/* Counts WhatsApp button clicks (Tech-Vedha-Admin → WhatsApp clicks); editors previewing drafts are not counted. */}
         {!previewing && <WhatsAppClickTracker />}
+        {!previewing && <PageViewTracker />}
         {/* Editors previewing unsaved changes see a bar with "Exit preview"; visitors never do. */}
         {previewing && <PreviewBar />}
         {/* "Start a project" popup, opened by any link marked data-start-project. */}

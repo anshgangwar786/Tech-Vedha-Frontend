@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { HAS_ADMIN, adminUrl, sharedSecret } from "@/lib/adminApi";
+import { fromThisSite } from "@/lib/sameSite";
 
 // Receives a WhatsApp click from the browser (lib/whatsappTracking.ts) and forwards it to Tech-Vedha-Admin
 // (POST /api/whatsapp-clicks) with the shared secret, which must never reach the browser. Always answers 204:
@@ -7,19 +8,6 @@ import { HAS_ADMIN, adminUrl, sharedSecret } from "@/lib/adminApi";
 
 const MAX_BODY = 2_000;
 const done = () => new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
-
-/** Only this site's own pages may report clicks (blocks other sites posting here). */
-function fromThisSite(req: NextRequest): boolean {
-  const site = req.headers.get("sec-fetch-site");
-  if (site) return site === "same-origin";
-  const origin = req.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(req: NextRequest) {
   const secret = sharedSecret();
